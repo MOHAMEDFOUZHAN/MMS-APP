@@ -21,6 +21,7 @@ import '../../core/services/pdf_export_service.dart';
 import '../providers/app_providers.dart';
 import '../providers/inventory_settings_provider.dart';
 import '../providers/chocolate_ocr_providers.dart';
+import '../reports/tea_production_yield_report_screen.dart';
 
 /// Unified Storage Management Module
 /// Represents Finished Goods / Production Batch Inventory.
@@ -1371,6 +1372,7 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
   Widget build(BuildContext context) {
     final isTablet = ResponsiveBreakpoints.isTabletOrLarger(context);
     final isChoc = ref.watch(isChocolateUserProvider);
+    final isTea = ref.watch(isTeaUserProvider);
     final filter = BatchesFilter(
       viewMode: _currentView,
       search: _activeSearch.isEmpty ? null : _activeSearch,
@@ -1466,6 +1468,24 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
                           ),
+
+                          // [ Yield Report (Tea Only) ]
+                          if (isTea)
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const TeaProductionYieldReportScreen()),
+                                );
+                              },
+                              icon: const Icon(Icons.fact_check_rounded, size: 16, color: Color(0xFF06B6D4)),
+                              label: const Text('Yield Report', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF06B6D4))),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: Color(0xFF06B6D4)),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
 
                           // [ All History ]
                           OutlinedButton.icon(

@@ -19,6 +19,8 @@ class MaterialModel {
   final double returnIn;
   final String shelvesBin;
   final int lotCount;
+  final String vendorName;
+  final String teaType;
 
   MaterialModel({
     required this.id,
@@ -41,6 +43,8 @@ class MaterialModel {
     this.returnIn = 0.0,
     this.shelvesBin = '—',
     this.lotCount = 0,
+    this.vendorName = 'N/A',
+    this.teaType = '',
   });
 
   double get closingStock => quantity;
@@ -109,6 +113,10 @@ class MaterialModel {
           ? json['shelves_bin'].toString()
           : '—',
       lotCount: parseInt(json['lot_count']),
+      vendorName: (json['vendor_name'] ?? json['vendor'] ?? 'N/A').toString().trim().isEmpty
+          ? 'N/A'
+          : (json['vendor_name'] ?? json['vendor'] ?? 'N/A').toString().trim(),
+      teaType: (json['tea_type'] ?? '').toString().trim(),
     );
   }
 
@@ -134,6 +142,8 @@ class MaterialModel {
       'return_in': returnIn,
       'shelves_bin': shelvesBin,
       'lot_count': lotCount,
+      'vendor_name': vendorName,
+      'tea_type': teaType,
     };
   }
 }

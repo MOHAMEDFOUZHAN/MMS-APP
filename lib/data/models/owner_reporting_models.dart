@@ -12,6 +12,7 @@ class OwnerAdminLiveStockItem {
   final double teaStock;
   final double chocolateStock;
   final double otherStock;
+  final double storeHouseStock;
   final double totalTransferred;
   final double totalSystemStock;
   final DateTime? lastTransactionAt;
@@ -25,6 +26,7 @@ class OwnerAdminLiveStockItem {
     required this.teaStock,
     required this.chocolateStock,
     required this.otherStock,
+    this.storeHouseStock = 0.0,
     required this.totalTransferred,
     required this.totalSystemStock,
     this.lastTransactionAt,
@@ -39,6 +41,7 @@ class OwnerAdminLiveStockItem {
 
   String get formattedTeaStock => QuantityFormatter.formatDualUnit(teaStock, unit);
   String get formattedChocolateStock => QuantityFormatter.formatDualUnit(chocolateStock, unit);
+  String get formattedStoreHouseStock => QuantityFormatter.formatDualUnit(storeHouseStock, unit);
 
   String get formattedLastTxDate {
     if (lastTransactionAt == null) return '—';
@@ -69,6 +72,7 @@ class OwnerAdminLiveStockItem {
       teaStock: (json['tea_stock'] as num?)?.toDouble() ?? 0.0,
       chocolateStock: (json['chocolate_stock'] as num?)?.toDouble() ?? 0.0,
       otherStock: (json['other_stock'] as num?)?.toDouble() ?? 0.0,
+      storeHouseStock: (json['store_house_stock'] as num?)?.toDouble() ?? 0.0,
       totalTransferred: (json['total_transferred'] as num?)?.toDouble() ?? 0.0,
       totalSystemStock: (json['total_system_stock'] as num?)?.toDouble() ?? 0.0,
       lastTransactionAt: parseDate(json['last_transaction_at']),

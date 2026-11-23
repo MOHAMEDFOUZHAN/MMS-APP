@@ -15,6 +15,7 @@ class TeaConsumptionModel {
   final String shift;
   final String status; // 'TAKEN' or 'CLOSED'
   final String notes;
+  final String lotNo;
 
   TeaConsumptionModel({
     required this.id,
@@ -33,6 +34,7 @@ class TeaConsumptionModel {
     this.shift = 'Day Shift',
     this.status = 'TAKEN',
     this.notes = '',
+    this.lotNo = '',
   });
 
   DateTime get effectiveDateTime => createdAt;
@@ -78,6 +80,7 @@ class TeaConsumptionModel {
       shift: json['shift']?.toString() ?? 'Day Shift',
       status: json['status']?.toString() ?? (balance > 0 ? 'CLOSED' : 'TAKEN'),
       notes: json['notes']?.toString() ?? '',
+      lotNo: json['lot_no']?.toString() ?? '',
     );
   }
 
@@ -96,6 +99,7 @@ class TeaConsumptionModel {
       'shift': shift,
       'status': status,
       'notes': notes,
+      'lot_no': lotNo,
       'updated_at': DateTime.now().toIso8601String(),
     };
     if (includeId && id > 0) {
@@ -121,6 +125,7 @@ class TeaConsumptionModel {
     String? shift,
     String? status,
     String? notes,
+    String? lotNo,
   }) {
     return TeaConsumptionModel(
       id: id ?? this.id,
@@ -139,6 +144,7 @@ class TeaConsumptionModel {
       shift: shift ?? this.shift,
       status: status ?? this.status,
       notes: notes ?? this.notes,
+      lotNo: lotNo ?? this.lotNo,
     );
   }
 }

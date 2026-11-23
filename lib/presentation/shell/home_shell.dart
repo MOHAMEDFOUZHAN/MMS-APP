@@ -33,6 +33,7 @@ import '../security/security_center_screen.dart';
 import '../chocolate/chocolate_ocr_screen.dart';
 import '../tea/tea_consume_screen.dart';
 import '../tea/tea_material_received_screen.dart';
+import '../tea/tea_store_house_screen.dart';
 import '../../shared/widgets/maple_pro_footer.dart';
 
 // ─── Primary navigation items (bottom bar / rail) ────────────────────────────
@@ -52,19 +53,18 @@ class _PrimaryNavItem {
   });
 }
 
-// ─── Restricted Tea navigation items (5 modules in required order) ─────────
-// 1. Transfer, 2. Material Received, 3. Consume, 4. Storage, 5. Dispatch
+// ─── Restricted Tea navigation items (5 modules: Store, Received, Consume, Storage, Dispatch) ──
 const List<_PrimaryNavItem> _teaNav = [
   _PrimaryNavItem(
     screenIndex: 0,
-    label: 'Transfer',
-    icon: Icons.swap_horiz_rounded,
-    selectedIcon: Icons.swap_horiz_rounded,
-    accent: AppColors.accent,
+    label: 'Store',
+    icon: Icons.warehouse_outlined,
+    selectedIcon: Icons.warehouse_rounded,
+    accent: Color(0xFF10B981),
   ),
   _PrimaryNavItem(
     screenIndex: 1,
-    label: 'Material Received',
+    label: 'Received',
     icon: Icons.move_to_inbox_outlined,
     selectedIcon: Icons.move_to_inbox_rounded,
     accent: Color(0xFF06B6D4),
@@ -74,7 +74,7 @@ const List<_PrimaryNavItem> _teaNav = [
     label: 'Consume',
     icon: Icons.inventory_2_outlined,
     selectedIcon: Icons.inventory_2_rounded,
-    accent: Color(0xFF10B981),
+    accent: Color(0xFFF59E0B),
   ),
   _PrimaryNavItem(
     screenIndex: 3,
@@ -258,12 +258,12 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _currentIndex = 0;
-  int _teaCurrentIndex = 0; // 0: Transfer, 1: Material Received, 2: Consume, 3: Storage, 4: Dispatch
+  int _teaCurrentIndex = 0; // 0: Store House, 1: Material Received, 2: Consume, 3: Storage, 4: Dispatch
   int _chocolateCurrentIndex = 0; // 0: OCR, 1: Rack, 2: Consign
 
-  // Dedicated 5 screens for Tea department (Transfer, Material Received, Consume, Storage, Dispatch)
+  // Dedicated 5 screens for Tea department (Store House, Material Received, Consume, Storage, Dispatch)
   late final List<Widget> _teaScreens = const [
-    TransfersScreen(isEmbedded: true, readOnlyActions: true, departmentFilter: 'TEA'),  // 0: Transfer (Tea only)
+    TeaStoreHouseScreen(isEmbedded: true),                     // 0: Store House (Assam Tea exclusive)
     TeaMaterialReceivedScreen(isEmbedded: true),               // 1: Material Received (Live Stock Ledger)
     TeaConsumeScreen(isEmbedded: true),                         // 2: Consume (Material Usage & Night Balance)
     StorageScreen(),                                            // 3: Storage
@@ -361,9 +361,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         if (isChocolateUser) {
           return;
         } else if (isTeaUser) {
-          setState(() => _teaCurrentIndex = 0);
+          setState(() => _teaCurrentIndex = 1); // Material Received where transferred tea arrives
         } else {
           setState(() => _currentIndex = 2);
+        }
+        break;
+      case 'store_house':
+      case 'storehouse':
+        if (isTeaUser) {
+          setState(() => _teaCurrentIndex = 0);
+        } else if (!isChocolateUser) {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const TeaStoreHouseScreen()));
         }
         break;
       case 'material_received':
@@ -1011,15 +1019,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                                 color: _teaCurrentIndex == i ? _teaNav[i].accent : AppColors.textMuted,
                               ),
                               const SizedBox(height: 2),
-                              Text(
-                                _teaNav[i].label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.inter(
-                                  fontSize: 9,
-                                  fontWeight: _teaCurrentIndex == i ? FontWeight.w700 : FontWeight.w500,
-                                  color: _teaCurrentIndex == i ? _teaNav[i].accent : AppColors.textMuted,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  _teaNav[i].label,
+                                  maxLines: 1,
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10,
+                                    fontWeight: _teaCurrentIndex == i ? FontWeight.w700 : FontWeight.w500,
+                                    color: _teaCurrentIndex == i ? _teaNav[i].accent : AppColors.textMuted,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1215,15 +1225,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Flexible(
-                            child: Text(
-                              FactoryConstants.appName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: isNarrow ? 14 : 16,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                                letterSpacing: -0.2,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                FactoryConstants.appName,
+                                maxLines: 1,
+                                style: GoogleFonts.inter(
+                                  fontSize: isNarrow ? 14 : 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                  letterSpacing: -0.2,
+                                ),
                               ),
                             ),
                           ),
@@ -1311,7 +1324,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                           MaterialPageRoute(builder: (_) => const MiraPage()),
                         ),
                       ),
-                    NotificationBellIcon(onNavigateToReference: _handleNotificationNavigation),
+                    NotificationBellIcon(onNavigateToReference: _handleNotificationNavigation, isCompact: isNarrow),
                     if (!isNarrow && !isTeaUser && !isChocolateUser)
                       IconButton(
                         icon: const Icon(Icons.shield_outlined, size: 20, color: Color(0xFF10B981)),
@@ -1329,13 +1342,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     IconButton(
                       icon: const Icon(Icons.refresh_rounded, size: 20, color: AppColors.primaryLight),
                       tooltip: 'Sync Realtime Data',
-                      splashRadius: 20,
+                      splashRadius: isNarrow ? 18 : 20,
+                      padding: isNarrow ? const EdgeInsets.all(4) : const EdgeInsets.all(8),
+                      constraints: isNarrow ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,
                       onPressed: _refreshAllData,
                     ),
                     IconButton(
                       icon: const Icon(Icons.logout_rounded, size: 20, color: AppColors.danger),
                       tooltip: 'Sign Out',
-                      splashRadius: 20,
+                      splashRadius: isNarrow ? 18 : 20,
+                      padding: isNarrow ? const EdgeInsets.all(4) : const EdgeInsets.all(8),
+                      constraints: isNarrow ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,
                       onPressed: _confirmLogout,
                     ),
                   ],

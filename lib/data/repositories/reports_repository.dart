@@ -61,7 +61,7 @@ class ReportsRepository {
     }
   }
 
-  /// 2. Daily Stock Ledger
+  /// 2. Daily Stock Report
   Future<List<DailyLedgerRow>> fetchDailyStockLedger(DateTime date) async {
     try {
       final dateStr = date.toIso8601String().split('T')[0];
@@ -75,11 +75,6 @@ class ReportsRepository {
       final transfersRes = await _client
           .from('transfers')
           .select('code, outward, return_units')
-          .eq('date', dateStr);
-
-      final dispatchesRes = await _client
-          .from('dispatches')
-          .select('material_code, quantity')
           .eq('date', dateStr);
 
       final purchaseMap = <String, double>{};
@@ -99,18 +94,12 @@ class ReportsRepository {
         returnInMap[code] = (returnInMap[code] ?? 0.0) + retQty;
       }
 
-      final dispatchMap = <String, double>{};
-      for (final d in dispatchesRes as List<dynamic>) {
-        final code = d['material_code']?.toString() ?? '';
-        final q = (d['quantity'] as num?)?.toDouble() ?? 0.0;
-        dispatchMap[code] = (dispatchMap[code] ?? 0.0) + q;
-      }
-
       // Group materials by code
       final rowsMap = <String, DailyLedgerRow>{};
       for (final m in materialsRes as List<dynamic>) {
         final code = m['material_code']?.toString() ?? '';
         final desc = m['description']?.toString() ?? '';
+        final cat = m['category']?.toString() ?? 'General';
         final unit = m['unit']?.toString() ?? 'kg';
         final openStock = (m['opening_stock'] as num?)?.toDouble() ?? 0.0;
         final currQty = (m['quantity'] as num?)?.toDouble() ?? 0.0;
@@ -120,35 +109,58 @@ class ReportsRepository {
           rowsMap[code] = DailyLedgerRow(
             materialCode: code,
             description: existing.description.isNotEmpty ? existing.description : desc,
+            category: existing.category.isNotEmpty && existing.category != 'General' ? existing.category : cat,
             unit: unit,
             openingStock: existing.openingStock + openStock,
             purchased: existing.purchased,
             transferOut: existing.transferOut,
             returnIn: existing.returnIn,
-            dispatched: existing.dispatched,
             closingStock: existing.closingStock + currQty,
           );
         } else {
           final pur = purchaseMap[code] ?? 0.0;
           final tOut = transferOutMap[code] ?? 0.0;
           final rIn = returnInMap[code] ?? 0.0;
-          final disp = dispatchMap[code] ?? 0.0;
 
           rowsMap[code] = DailyLedgerRow(
             materialCode: code,
             description: desc,
+            category: cat,
             unit: unit,
             openingStock: openStock,
             purchased: pur,
             transferOut: tOut,
             returnIn: rIn,
-            dispatched: disp,
             closingStock: currQty,
           );
         }
       }
 
       return rowsMap.values.toList()..sort((a, b) => a.materialCode.compareTo(b.materialCode));
+    } catch (e) {
+      throw AppException.from(e);
+    }
+  }
+
+  /// Inward invoice details for a specific material on a given date (or all inward for that date)
+  Future<List<DailyInwardDetail>> fetchInwardDetails({
+    required DateTime date,
+    String? materialCode,
+  }) async {
+    try {
+      final dateStr = date.toIso8601String().split('T')[0];
+      var query = _client.from('invoice_items').select(
+        'id, invoice_id, material, quantity, unit, unit_price, lot_no, batch_no, invoices!inner(id, invoice_no, date, vendor, remarks)',
+      ).eq('invoices.date', dateStr);
+
+      if (materialCode != null && materialCode.isNotEmpty) {
+        query = query.eq('material', materialCode);
+      }
+
+      final res = await query.order('id', ascending: false);
+      return (res as List<dynamic>)
+          .map((item) => DailyInwardDetail.fromJson(item as Map<String, dynamic>))
+          .toList();
     } catch (e) {
       throw AppException.from(e);
     }

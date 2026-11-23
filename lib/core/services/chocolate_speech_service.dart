@@ -116,11 +116,17 @@ class ChocolateSpeechService {
   /// Start listening for chocolate finished product name
   Future<bool> startListening({
     required Function(String text, List<VocabularyMatchSuggestion> suggestions) onResult,
-    Duration listenFor = const Duration(seconds: 12),
-    Duration pauseFor = const Duration(seconds: 3),
+    Duration listenFor = const Duration(seconds: 30),
+    Duration pauseFor = const Duration(seconds: 6),
   }) async {
     final ready = await initialize();
     if (!ready) return false;
+
+    // If already listening, cleanly stop first
+    if (_speech.isListening) {
+      await _speech.stop();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
 
     _currentWords = '';
     wordsNotifier.value = '';
@@ -129,6 +135,8 @@ class ChocolateSpeechService {
     _currentMatchResult = null;
     matchResultNotifier.value = null;
     _errorMessage = null;
+    _soundLevel = 0.0;
+    soundLevelNotifier.value = 0.0;
     _updateStatus(SpeechStatus.listening);
 
     try {
@@ -145,13 +153,13 @@ class ChocolateSpeechService {
             suggestionsNotifier.value = _suggestions;
           }
 
-          if (result.finalResult) {
+          if (result.finalResult && _currentWords.trim().isNotEmpty) {
             _updateStatus(SpeechStatus.completed);
             onResult(_currentWords, _suggestions);
           }
         },
         listenOptions: stt.SpeechListenOptions(
-          listenMode: stt.ListenMode.confirmation,
+          listenMode: stt.ListenMode.dictation,
           cancelOnError: false,
           partialResults: true,
           onDevice: false,
@@ -200,17 +208,26 @@ class ChocolateSpeechService {
   }
 
   void _onStatus(String sttStatus) {
+    debugPrint('Speech recognition status update: $sttStatus (current: $_status)');
     switch (sttStatus) {
       case 'listening':
         _updateStatus(SpeechStatus.listening);
         break;
       case 'notListening':
         if (_status == SpeechStatus.listening) {
-          _updateStatus(SpeechStatus.completed);
+          if (_currentWords.trim().isNotEmpty) {
+            _updateStatus(SpeechStatus.completed);
+          } else {
+            _updateStatus(SpeechStatus.idle);
+          }
         }
         break;
       case 'done':
-        _updateStatus(SpeechStatus.completed);
+        if (_currentWords.trim().isNotEmpty) {
+          _updateStatus(SpeechStatus.completed);
+        } else {
+          _updateStatus(SpeechStatus.idle);
+        }
         break;
     }
   }
@@ -220,13 +237,13 @@ class ChocolateSpeechService {
     debugPrint('Speech recognition error: ${errorNotification.errorMsg} (permanent: ${errorNotification.permanent})');
 
     if (msg.contains('permission')) {
-      _errorMessage = 'Microphone permission denied. Please grant microphone access in device settings to use voice input.';
+      _errorMessage = 'Microphone permission denied. Please grant microphone access in device settings.';
       _updateStatus(SpeechStatus.permissionDenied);
-    } else if (msg.contains('no speech') || msg.contains('speech timeout') || msg.contains('error_no_match')) {
-      _errorMessage = 'No speech detected. Please speak clearly into the microphone and try again.';
+    } else if (msg.contains('no speech') || msg.contains('speech timeout') || msg.contains('error_no_match') || msg.contains('error_speech_timeout')) {
+      _errorMessage = 'No speech detected yet. Tap microphone to speak.';
       _updateStatus(SpeechStatus.idle);
     } else if (msg.contains('network')) {
-      _errorMessage = 'Network connection issue with speech service. Voice recognition will retry locally.';
+      _errorMessage = 'Speech service network issue. Please tap microphone to retry.';
       _updateStatus(SpeechStatus.error);
     } else {
       _errorMessage = 'Speech error: ${errorNotification.errorMsg}';

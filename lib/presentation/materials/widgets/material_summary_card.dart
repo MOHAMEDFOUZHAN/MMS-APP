@@ -268,6 +268,30 @@ class _MaterialSummaryCardState extends ConsumerState<MaterialSummaryCard> {
                 ),
               ],
             ),
+            const SizedBox(height: 4),
+
+            // Vendor
+            Row(
+              children: [
+                const Icon(Icons.storefront_outlined, size: 13, color: AppColors.secondary),
+                const SizedBox(width: 5),
+                const Text(
+                  'Vendor: ',
+                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                ),
+                Expanded(
+                  child: Text(
+                    mat.vendorName.isNotEmpty ? mat.vendorName : 'N/A',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: mat.vendorName == 'N/A' ? AppColors.textMuted : AppColors.secondary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
 
             const SizedBox(height: 10),
             Container(height: 1, color: AppColors.glassBorder),

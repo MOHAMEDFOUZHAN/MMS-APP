@@ -495,6 +495,24 @@ class _MaterialsMasterScreenState extends ConsumerState<MaterialsMasterScreen> {
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
                                           ),
+                                          const SizedBox(height: 3),
+                                          Row(
+                                            children: [
+                                              const Icon(Icons.storefront_outlined, size: 11, color: AppColors.secondary),
+                                              const SizedBox(width: 3),
+                                              Expanded(
+                                                child: Text(
+                                                  'Vendor: ${mat.vendorName}',
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: mat.vendorName == 'N/A' ? AppColors.textMuted : AppColors.secondary,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ],
                                       ),
                                     ),

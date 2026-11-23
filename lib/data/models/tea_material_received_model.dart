@@ -12,6 +12,7 @@ class TeaMaterialReceivedModel {
   final double currentBalance;
   final DateTime? latestTransactionAt;
   final String stockStatus; // 'IN_STOCK', 'LOW_STOCK', 'ZERO_BALANCE'
+  final String vendorName;
 
   const TeaMaterialReceivedModel({
     required this.materialCode,
@@ -24,6 +25,7 @@ class TeaMaterialReceivedModel {
     required this.currentBalance,
     this.latestTransactionAt,
     required this.stockStatus,
+    this.vendorName = 'N/A',
   });
 
   bool get hasStock => currentBalance > 0.0001;
@@ -42,6 +44,9 @@ class TeaMaterialReceivedModel {
           ? DateTime.tryParse(json['latest_transaction_at'].toString())?.toLocal()
           : null,
       stockStatus: (json['stock_status'] ?? 'IN_STOCK').toString(),
+      vendorName: (json['vendor_name'] ?? json['vendor'] ?? 'N/A').toString().trim().isEmpty
+          ? 'N/A'
+          : (json['vendor_name'] ?? json['vendor'] ?? 'N/A').toString().trim(),
     );
   }
 
@@ -57,6 +62,7 @@ class TeaMaterialReceivedModel {
       'current_balance': currentBalance,
       'latest_transaction_at': latestTransactionAt?.toIso8601String(),
       'stock_status': stockStatus,
+      'vendor_name': vendorName,
     };
   }
 
@@ -71,6 +77,7 @@ class TeaMaterialReceivedModel {
     double? currentBalance,
     DateTime? latestTransactionAt,
     String? stockStatus,
+    String? vendorName,
   }) {
     return TeaMaterialReceivedModel(
       materialCode: materialCode ?? this.materialCode,
@@ -83,6 +90,7 @@ class TeaMaterialReceivedModel {
       currentBalance: currentBalance ?? this.currentBalance,
       latestTransactionAt: latestTransactionAt ?? this.latestTransactionAt,
       stockStatus: stockStatus ?? this.stockStatus,
+      vendorName: vendorName ?? this.vendorName,
     );
   }
 }

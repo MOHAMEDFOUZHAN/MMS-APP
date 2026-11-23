@@ -102,6 +102,9 @@ class InvoicesRepository {
       if (m['description'] != null) {
         m['description'] = TextStandardizer.normalizeBusinessText(m['description'].toString());
       }
+      if (m['brand'] != null) {
+        m['brand'] = TextStandardizer.normalizeBusinessText(m['brand'].toString());
+      }
       if (m['category'] != null) {
         m['category'] = TextStandardizer.normalizeBusinessText(m['category'].toString());
       }
@@ -116,6 +119,9 @@ class InvoicesRepository {
       }
       if (m['hsn_sac'] != null) {
         m['hsn_sac'] = TextStandardizer.normalizeBusinessText(m['hsn_sac'].toString());
+      }
+      if (m['tea_type'] != null) {
+        m['tea_type'] = TextStandardizer.normalizeBusinessText(m['tea_type'].toString());
       }
       return m;
     }).toList();
@@ -206,8 +212,23 @@ class InvoicesRepository {
         if (m['description'] != null) {
           m['description'] = TextStandardizer.normalizeBusinessText(m['description'].toString());
         }
+        if (m['brand'] != null) {
+          m['brand'] = TextStandardizer.normalizeBusinessText(m['brand'].toString());
+        }
         if (m['category'] != null) {
           m['category'] = TextStandardizer.normalizeBusinessText(m['category'].toString());
+        }
+        if (m['unit'] != null) {
+          m['unit'] = TextStandardizer.normalizeBusinessText(m['unit'].toString());
+        }
+        if (m['lot_no'] != null) {
+          m['lot_no'] = TextStandardizer.normalizeBusinessText(m['lot_no'].toString());
+        }
+        if (m['grade'] != null) {
+          m['grade'] = TextStandardizer.normalizeBusinessText(m['grade'].toString());
+        }
+        if (m['hsn_sac'] != null) {
+          m['hsn_sac'] = TextStandardizer.normalizeBusinessText(m['hsn_sac'].toString());
         }
         return m;
       }).toList();

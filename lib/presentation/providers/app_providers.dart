@@ -28,6 +28,7 @@ import '../../data/repositories/storage_products_repository.dart';
 import '../../data/repositories/transfers_repository.dart';
 import '../../data/repositories/user_profile_repository.dart';
 import '../../data/repositories/vendors_repository.dart';
+import '../../core/services/department_storage_service.dart';
 import 'inventory_settings_provider.dart';
 import '../../data/repositories/warehouse_repository.dart';
 
@@ -586,6 +587,10 @@ final transferMaterialLotsProvider = FutureProvider.autoDispose.family<List<Mate
   return repo.fetchLotsForMaterial(code);
 });
 
+final transferDepartmentsProvider = FutureProvider<List<String>>((ref) async {
+  return DepartmentStorageService.getAllDepartments();
+});
+
 // ── Stock Adjustments Provider ─────────────────────────────────────────────
 final stockAdjustmentsListProvider = FutureProvider.autoDispose<List<StockAdjustmentModel>>((ref) async {
   final repo = ref.watch(stockAdjustmentsRepositoryProvider);
@@ -613,6 +618,11 @@ final materialDirectoryReportProvider = FutureProvider.autoDispose<List<Material
 final dailyLedgerReportProvider = FutureProvider.autoDispose.family<List<DailyLedgerRow>, DateTime>((ref, date) async {
   final repo = ref.watch(reportsRepositoryProvider);
   return repo.fetchDailyStockLedger(date);
+});
+
+final dailyInwardDetailsProvider = FutureProvider.autoDispose.family<List<DailyInwardDetail>, ({DateTime date, String? code})>((ref, args) async {
+  final repo = ref.watch(reportsRepositoryProvider);
+  return repo.fetchInwardDetails(date: args.date, materialCode: args.code);
 });
 
 final departmentConsumptionReportProvider = FutureProvider.autoDispose.family<List<DepartmentConsumptionRow>, Map<String, dynamic>>((ref, params) async {

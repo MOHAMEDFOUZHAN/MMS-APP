@@ -149,38 +149,9 @@ class _ViewInvoiceScreenState extends ConsumerState<ViewInvoiceScreen> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                inv.vendor.isNotEmpty ? inv.vendor : 'Vendor: Not Specified',
-                                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-                              ),
-                            ),
-                            if (inv.brand.isNotEmpty) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppColors.secondary.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: AppColors.secondary.withValues(alpha: 0.4)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.branding_watermark_outlined, size: 12, color: AppColors.secondary),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Brand: ${inv.brand}',
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
+                        Text(
+                          inv.vendor.isNotEmpty ? inv.vendor : 'Vendor: Not Specified',
+                          style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
                         ),
                         const SizedBox(height: 6),
                         Row(
@@ -253,13 +224,32 @@ class _ViewInvoiceScreenState extends ConsumerState<ViewInvoiceScreen> {
                                 ),
                               ],
                             ),
-                            if (lot.isNotEmpty || item.grade.isNotEmpty) ...[
+                            if (lot.isNotEmpty || item.grade.isNotEmpty || item.brand.isNotEmpty) ...[
                               const SizedBox(height: 4),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  if (lot.isNotEmpty)
-                                    Text('Lot: $lot', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                  Row(
+                                    children: [
+                                      if (lot.isNotEmpty)
+                                        Text('Lot: $lot', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                      if (lot.isNotEmpty && item.brand.isNotEmpty)
+                                        const Text(' • ', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                      if (item.brand.isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.secondary.withValues(alpha: 0.15),
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: AppColors.secondary.withValues(alpha: 0.3)),
+                                          ),
+                                          child: Text(
+                                            'Brand: ${item.brand}',
+                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.secondary),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                   if (item.grade.isNotEmpty)
                                     Text('Grade: ${item.grade}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                                 ],

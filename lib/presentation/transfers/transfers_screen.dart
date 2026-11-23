@@ -11,6 +11,7 @@ import '../../shared/widgets/confirmation_dialog.dart';
 import '../../shared/widgets/empty_state_widget.dart';
 import '../../shared/widgets/global_search_filter_bar.dart';
 import '../providers/app_providers.dart';
+import '../providers/tea_store_house_providers.dart';
 import 'add_transfer_screen.dart';
 
 class TransfersScreen extends ConsumerStatefulWidget {
@@ -49,6 +50,8 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
       ref.invalidate(transfersListProvider);
       ref.invalidate(materialsListProvider);
       ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(teaStoreHouseSummaryProvider);
+      ref.invalidate(teaStoreHouseTransactionsProvider);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

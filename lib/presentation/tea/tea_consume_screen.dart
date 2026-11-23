@@ -12,6 +12,8 @@ import '../../shared/widgets/confirmation_dialog.dart';
 import '../../shared/widgets/empty_state_widget.dart';
 import '../../shared/widgets/global_search_filter_bar.dart';
 import '../providers/tea_consumption_providers.dart';
+import '../reports/tea_production_yield_report_screen.dart';
+import 'add_tea_consumption_screen.dart';
 
 class TeaConsumeScreen extends ConsumerStatefulWidget {
   final bool isEmbedded;
@@ -39,17 +41,18 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
       return;
     }
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => _AddConsumptionDialog(
-        transferredMaterials: availableMaterials,
-        onSaved: () {
-          ref.invalidate(teaConsumptionListProvider);
-          ref.invalidate(teaDepartmentSummaryProvider);
-          ref.invalidate(teaTransferredMaterialsProvider);
-          ref.invalidate(teaMaterialReceivedListProvider);
-        },
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddTeaConsumptionScreen(
+          transferredMaterials: availableMaterials,
+          onSaved: () {
+            ref.invalidate(teaConsumptionListProvider);
+            ref.invalidate(teaDepartmentSummaryProvider);
+            ref.invalidate(teaTransferredMaterialsProvider);
+            ref.invalidate(teaMaterialReceivedListProvider);
+          },
+        ),
       ),
     );
   }
@@ -166,6 +169,53 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                 _fromDate = null;
                 _toDate = null;
               }),
+            ),
+
+            // Production & Yield Reconciliation Report Quick Access
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
+              child: InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const TeaProductionYieldReportScreen()),
+                  );
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF06B6D4).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF06B6D4).withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.fact_check_rounded, size: 16, color: Color(0xFF06B6D4)),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Production Yield Report (Lot FIFO)',
+                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF06B6D4)),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Text(
+                            'View Yield',
+                            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF38BDF8)),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Color(0xFF38BDF8)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
 
             // Ledger List
@@ -379,6 +429,25 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                               ),
                             ),
                           ),
+                          if (item.lotNo.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF06B6D4).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(color: const Color(0xFF06B6D4).withValues(alpha: 0.3)),
+                              ),
+                              child: Text(
+                                'LOT: ${item.lotNo}',
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF06B6D4),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 3),
@@ -604,509 +673,6 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-// ─── ADD CONSUMPTION DIALOG ──────────────────────────────────────────────────
-class _AddConsumptionDialog extends ConsumerStatefulWidget {
-  final List<TeaTransferredMaterial> transferredMaterials;
-  final VoidCallback onSaved;
-
-  const _AddConsumptionDialog({
-    required this.transferredMaterials,
-    required this.onSaved,
-  });
-
-  @override
-  ConsumerState<_AddConsumptionDialog> createState() => _AddConsumptionDialogState();
-}
-
-class _AddConsumptionDialogState extends ConsumerState<_AddConsumptionDialog> {
-  final _formKey = GlobalKey<FormState>();
-  TeaTransferredMaterial? _selectedMaterial;
-  final _codeController = TextEditingController();
-  final _descController = TextEditingController();
-  final _unitController = TextEditingController(text: 'kg');
-  final _consumedQtyController = TextEditingController();
-  final _physicalBalanceController = TextEditingController();
-  final _operatorController = TextEditingController(text: 'Tea Operator');
-  final _notesController = TextEditingController();
-
-  double _expectedRemaining = 0.0;
-  double _discrepancyVariance = 0.0;
-  bool _hasDiscrepancy = false;
-  bool _isSaving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.transferredMaterials.isNotEmpty) {
-      _selectMaterial(widget.transferredMaterials.first);
-    }
-  }
-
-  void _selectMaterial(TeaTransferredMaterial mat) {
-    setState(() {
-      _selectedMaterial = mat;
-      _codeController.text = mat.code;
-      _descController.text = mat.description;
-      _unitController.text = mat.units;
-      _recalculate();
-    });
-  }
-
-  void _recalculate() {
-    final openingBalance = _selectedMaterial?.currentBalance ?? 0.0;
-    final consumed = double.tryParse(_consumedQtyController.text.trim()) ?? 0.0;
-    final physical = double.tryParse(_physicalBalanceController.text.trim());
-
-    final expected = (openingBalance - consumed).clamp(0.0, double.infinity);
-
-    setState(() {
-      _expectedRemaining = expected;
-      if (physical != null) {
-        _discrepancyVariance = physical - expected;
-        _hasDiscrepancy = _discrepancyVariance.abs() > 0.001;
-      } else {
-        _discrepancyVariance = 0.0;
-        _hasDiscrepancy = false;
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _codeController.dispose();
-    _descController.dispose();
-    _unitController.dispose();
-    _consumedQtyController.dispose();
-    _physicalBalanceController.dispose();
-    _operatorController.dispose();
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_isSaving) return;
-    if (!_formKey.currentState!.validate()) return;
-    if (_selectedMaterial == null) return;
-    if (_selectedMaterial!.currentBalance <= 0.0001) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Selected material has zero available balance.'),
-          backgroundColor: AppColors.danger,
-        ),
-      );
-      return;
-    }
-
-    final openingBalance = _selectedMaterial!.currentBalance;
-    final consumed = double.tryParse(_consumedQtyController.text.trim()) ?? 0.0;
-    final physical = double.tryParse(_physicalBalanceController.text.trim()) ?? 0.0;
-    final expected = (openingBalance - consumed).clamp(0.0, double.infinity);
-    final variance = physical - expected;
-    final hasDisc = variance.abs() > 0.001;
-
-    setState(() => _isSaving = true);
-    try {
-      String auditNotes = _notesController.text.trim();
-      if (hasDisc) {
-        final discTag =
-            '[DISCREPANCY: Expected ${QuantityFormatter.formatClean(expected)} ${_selectedMaterial!.units}, Measured ${QuantityFormatter.formatClean(physical)} ${_selectedMaterial!.units}, Variance ${variance > 0 ? "+" : ""}${QuantityFormatter.formatClean(variance)} ${_selectedMaterial!.units}]';
-        auditNotes = auditNotes.isEmpty ? discTag : '$auditNotes | $discTag';
-      }
-
-      final newEntry = TeaConsumptionModel(
-        id: 0,
-        date: DateTime.now(),
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-        materialCode: _selectedMaterial!.code,
-        description: _selectedMaterial!.description,
-        category: 'TEA',
-        department: 'TEA',
-        unit: _selectedMaterial!.units,
-        takenQty: openingBalance,
-        balanceQty: physical,
-        consumedQty: consumed,
-        operatorName: _operatorController.text.trim(),
-        status: 'CLOSED',
-        notes: auditNotes,
-      );
-
-      await ref.read(teaConsumptionRepositoryProvider).createEntry(newEntry);
-      widget.onSaved();
-
-      if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Recorded: Consumed ${QuantityFormatter.formatClean(consumed)} ${_selectedMaterial!.units} of ${_selectedMaterial!.description}. Measured remaining: ${QuantityFormatter.formatClean(physical)} ${_selectedMaterial!.units}.',
-            ),
-            backgroundColor: AppColors.success,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to save consumption record: $e'),
-            backgroundColor: AppColors.danger,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final openingBalance = _selectedMaterial?.currentBalance ?? 0.0;
-    final unit = _selectedMaterial?.units ?? 'kg';
-
-    return AlertDialog(
-      backgroundColor: const Color(0xFF0F172A),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.add_shopping_cart_rounded, color: Color(0xFF10B981), size: 20),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Record Material Consumption',
-              style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(
-        child: SizedBox(
-          width: 440,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 1. Choose Available Material (Transferred to Tea Only with Active Balance)
-                const Text('SELECT AVAILABLE MATERIAL *', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF020617),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF334155)),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<TeaTransferredMaterial>(
-                      value: _selectedMaterial,
-                      isExpanded: true,
-                      dropdownColor: const Color(0xFF0F172A),
-                      items: widget.transferredMaterials
-                          .where((m) => m.currentBalance > 0.0001)
-                          .map((m) {
-                        return DropdownMenuItem<TeaTransferredMaterial>(
-                          value: m,
-                          child: Text(
-                            '${m.description.toUpperCase()} (${m.code}) — Available: ${QuantityFormatter.formatClean(m.currentBalance)} ${m.units.toUpperCase()}',
-                            style: const TextStyle(color: Colors.white, fontSize: 13),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        if (val != null) _selectMaterial(val);
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // 2. Opening Available Balance Card
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Opening Available Balance:',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-                      Text(
-                        '${QuantityFormatter.formatClean(openingBalance)} $unit',
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          color: const Color(0xFF10B981),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // 3. Auto-filled Code & Unit Display
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 4,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('MATERIAL CODE (AUTO)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
-                          const SizedBox(height: 6),
-                          TextFormField(
-                            controller: _codeController,
-                            readOnly: true,
-                            style: GoogleFonts.jetBrainsMono(color: const Color(0xFF06B6D4), fontSize: 13, fontWeight: FontWeight.bold),
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: const Color(0xFF020617),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF334155))),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('UNIT (AUTO)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
-                          const SizedBox(height: 6),
-                          TextFormField(
-                            controller: _unitController,
-                            readOnly: true,
-                            style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 13),
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: const Color(0xFF020617),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF334155))),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // 4. Quantity Consumed Input
-                Text(
-                  'QUANTITY CONSUMED *',
-                  style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFF59E0B)),
-                ),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _consumedQtyController,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                  decoration: InputDecoration(
-                    hintText: 'Enter quantity consumed',
-                    hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
-                    suffixText: unit,
-                    suffixStyle: const TextStyle(color: Color(0xFFF59E0B), fontWeight: FontWeight.bold),
-                    filled: true,
-                    fillColor: const Color(0xFF020617),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.2)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 2)),
-                  ),
-                  onChanged: (_) => _recalculate(),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) return 'Please enter quantity consumed';
-                    final num = double.tryParse(val.trim());
-                    if (num == null || num <= 0) return 'Must be greater than 0';
-                    if (num > (openingBalance + 0.0001)) {
-                      return 'Cannot exceed available balance (${QuantityFormatter.formatClean(openingBalance)} $unit)';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-
-                // 5. Live Expected Remaining Balance Card
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF334155)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Expected Remaining Balance:',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                          Text(
-                            '(Opening $openingBalance − Consumed)',
-                            style: const TextStyle(fontSize: 9, color: AppColors.textMuted),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        '${QuantityFormatter.formatClean(_expectedRemaining)} $unit',
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF38BDF8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // 6. Physically Measured Remaining Balance Input
-                Text(
-                  'PHYSICALLY MEASURED REMAINING BALANCE *',
-                  style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF8B5CF6)),
-                ),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _physicalBalanceController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
-                  decoration: InputDecoration(
-                    hintText: 'Enter physically measured balance',
-                    suffixText: unit,
-                    suffixStyle: const TextStyle(color: Color(0xFF8B5CF6)),
-                    filled: true,
-                    fillColor: const Color(0xFF020617),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF8B5CF6), width: 1.2)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF8B5CF6), width: 2)),
-                  ),
-                  onChanged: (_) => _recalculate(),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) return 'Please enter physical remaining balance';
-                    final b = double.tryParse(val.trim());
-                    if (b == null || b < 0) return 'Cannot be negative';
-                    return null;
-                  },
-                ),
-
-                // 7. Discrepancy Warning Alert
-                if (_hasDiscrepancy) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF7C2D12).withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFF97316), width: 1.2),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.warning_amber_rounded, color: Color(0xFFF97316), size: 18),
-                            const SizedBox(width: 8),
-                            Text(
-                              'DISCREPANCY WARNING',
-                              style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: const Color(0xFFF97316)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Expected remaining: ${QuantityFormatter.formatClean(_expectedRemaining)} $unit\n'
-                          'Physically measured: ${_physicalBalanceController.text.trim()} $unit\n'
-                          'Discrepancy Variance: ${_discrepancyVariance > 0 ? "+" : ""}${QuantityFormatter.formatClean(_discrepancyVariance)} $unit',
-                          style: GoogleFonts.jetBrainsMono(fontSize: 11, color: Colors.white, height: 1.4),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Notice: Physical remaining balance differs from expected. Both values will be preserved and flagged in the audit ledger.',
-                          style: TextStyle(fontSize: 10, color: Color(0xFFFED7AA)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-
-                // 8. Operator Name
-                const Text('OPERATOR / PERSON', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _operatorController,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'Worker / Operator name',
-                    filled: true,
-                    fillColor: const Color(0xFF020617),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF334155))),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // 9. Notes / Remarks
-                const Text('NOTES / REMARKS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _notesController,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'Optional remarks',
-                    filled: true,
-                    fillColor: const Color(0xFF020617),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF334155))),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _isSaving ? null : () => Navigator.pop(context),
-          child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
-        ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF10B981),
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          onPressed: _isSaving ? null : _submit,
-          child: _isSaving
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Text('Save Record', style: TextStyle(fontWeight: FontWeight.bold)),
-        ),
-      ],
     );
   }
 }

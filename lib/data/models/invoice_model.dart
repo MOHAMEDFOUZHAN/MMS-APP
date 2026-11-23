@@ -16,6 +16,8 @@ class InvoiceItemModel {
   final String batchNo;
   final String hsnSac;
   final String grade;
+  final String brand;
+  final String teaType;
 
   InvoiceItemModel({
     required this.id,
@@ -35,6 +37,8 @@ class InvoiceItemModel {
     this.batchNo = '',
     this.hsnSac = '',
     this.grade = '',
+    this.brand = '',
+    this.teaType = '',
   });
 
   factory InvoiceItemModel.fromJson(Map<String, dynamic> json) {
@@ -57,6 +61,8 @@ class InvoiceItemModel {
       batchNo: json['batch_no']?.toString() ?? lot,
       hsnSac: json['hsn_sac']?.toString() ?? '',
       grade: json['grade']?.toString() ?? '',
+      brand: json['brand']?.toString() ?? '',
+      teaType: json['tea_type']?.toString() ?? '',
     );
   }
 
@@ -77,6 +83,8 @@ class InvoiceItemModel {
       'batch_no': batchNo.isNotEmpty ? batchNo : lotNo,
       'hsn_sac': hsnSac,
       'grade': grade,
+      'brand': brand,
+      'tea_type': teaType,
     };
   }
 }

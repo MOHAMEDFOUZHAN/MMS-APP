@@ -42,8 +42,10 @@ class _FormItem {
   final TextEditingController igstController;
   final TextEditingController lotController;
   final TextEditingController categoryController;
+  final TextEditingController teaTypeController;
   final TextEditingController reorderController;
   final TextEditingController hsnController;
+  final TextEditingController brandController;
 
   String unit;
   String grade;
@@ -61,6 +63,7 @@ class _FormItem {
   _FormItem({
     String materialCode = '',
     String description = '',
+    String brand = '',
     String unit = 'kg',
     double quantity = 1.0,
     double unitPrice = 0.0,
@@ -69,6 +72,7 @@ class _FormItem {
     double igst = 0.0,
     String lotNo = '',
     String category = 'General',
+    String teaType = '',
     String hsnSac = '',
     this.grade = '',
     bool? gradeInputMode,
@@ -77,6 +81,7 @@ class _FormItem {
   })  : gradeInputMode = gradeInputMode ?? (grade.isNotEmpty && description.isEmpty),
         codeController = TextEditingController(text: materialCode),
         descController = TextEditingController(text: description),
+        brandController = TextEditingController(text: brand),
         qtyController = TextEditingController(
             text: quantity > 0
                 ? (quantity % 1 == 0 ? quantity.toInt().toString() : quantity.toString())
@@ -87,6 +92,7 @@ class _FormItem {
         igstController = TextEditingController(text: igst > 0 ? igst.toString() : ''),
         lotController = TextEditingController(text: lotNo),
         categoryController = TextEditingController(text: category),
+        teaTypeController = TextEditingController(text: teaType),
         reorderController = TextEditingController(
             text: reorderLevel > 0
                 ? (reorderLevel % 1 == 0 ? reorderLevel.toInt().toString() : reorderLevel.toString())
@@ -101,6 +107,7 @@ class _FormItem {
     descDebounce?.cancel();
     codeController.dispose();
     descController.dispose();
+    brandController.dispose();
     qtyController.dispose();
     priceController.dispose();
     discountController.dispose();
@@ -108,12 +115,14 @@ class _FormItem {
     igstController.dispose();
     lotController.dispose();
     categoryController.dispose();
+    teaTypeController.dispose();
     reorderController.dispose();
     hsnController.dispose();
   }
 
   String get materialCode => codeController.text.trim();
   String get description => descController.text.trim();
+  String get brand => brandController.text.trim();
   double get quantity => double.tryParse(qtyController.text) ?? 0.0;
   double get unitPrice => double.tryParse(priceController.text) ?? 0.0;
   double get discount => double.tryParse(discountController.text) ?? 0.0;
@@ -121,6 +130,7 @@ class _FormItem {
   double get igst => double.tryParse(igstController.text) ?? 0.0;
   String get lotNo => lotController.text.trim();
   String get category => categoryController.text.trim().isNotEmpty ? categoryController.text.trim() : 'General';
+  String get teaType => teaTypeController.text.trim();
   String get hsnSac => hsnController.text.trim();
   double get reorderLevel => double.tryParse(reorderController.text) ?? 0.0;
 
@@ -140,6 +150,8 @@ class _FormItem {
   bool get hasEnteredData =>
       materialCode.isNotEmpty ||
       description.isNotEmpty ||
+      brand.isNotEmpty ||
+      teaType.isNotEmpty ||
       quantity > 1.0 ||
       unitPrice > 0.0 ||
       discount > 0.0 ||
@@ -150,6 +162,9 @@ class _FormItem {
     codeController.text = m.materialCode;
     descController.text = m.description;
     categoryController.text = m.category.isNotEmpty ? m.category : 'General';
+    if (m.teaType.isNotEmpty && teaType.isEmpty) {
+      teaTypeController.text = m.teaType;
+    }
     unit = m.unit.isNotEmpty ? m.unit : 'kg';
     if (m.grade.isNotEmpty) grade = m.grade;
     hsnController.text = m.hsnSac;
@@ -170,7 +185,9 @@ class _FormItem {
     return {
       'material': TextStandardizer.normalizeCode(materialCode),
       'description': TextStandardizer.normalizeBusinessText(description.isNotEmpty ? description : materialCode),
+      'brand': brand.isNotEmpty ? TextStandardizer.normalizeBusinessText(brand) : null,
       'category': TextStandardizer.normalizeBusinessText(category),
+      'tea_type': teaType.isNotEmpty ? TextStandardizer.normalizeBusinessText(teaType) : null,
       'unit': FactoryConstants.normalizeUomCode(unit),
       'quantity': quantity,
       'unit_price': unitPrice,
@@ -210,7 +227,6 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
   final _invoiceNoController = TextEditingController();
   final _purchaseIdController = TextEditingController(text: 'PUR-01');
   final _vendorController = TextEditingController();
-  final _brandController = TextEditingController();
   final _roundOffController = TextEditingController(text: '0.00');
   final _remarksController = TextEditingController();
   final _itemCountController = TextEditingController(text: '1');
@@ -251,7 +267,6 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
       _invoiceNoController.text = inv.invoiceNo;
       _purchaseIdController.text = inv.purchaseId;
       _vendorController.text = inv.vendor;
-      _brandController.text = inv.brand;
       _invoiceDate = inv.date;
       _paymentStatus = inv.paymentStatus;
       _roundOffController.text = inv.roundOffValue.toStringAsFixed(2);
@@ -261,6 +276,7 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
         final formItem = _FormItem(
           materialCode: item.material,
           description: '',
+          brand: item.brand.isNotEmpty ? item.brand : inv.brand,
           unit: item.unit,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
@@ -275,6 +291,7 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
           grade: item.grade,
           gradeInputMode: item.grade.isNotEmpty,
           purchaseDate: inv.date,
+          teaType: item.teaType,
         );
         _items.add(formItem);
       }
@@ -302,6 +319,7 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
           _items.add(_FormItem(
             materialCode: m['material_code']?.toString() ?? '',
             description: m['description']?.toString() ?? '',
+            brand: m['brand']?.toString() ?? '',
             quantity: (m['quantity'] as num?)?.toDouble() ?? 1.0,
             unit: m['unit']?.toString() ?? 'kg',
             unitPrice: (m['unit_price'] as num?)?.toDouble() ?? 0.0,
@@ -313,6 +331,7 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
                 : calculateDayOfYearLot(_invoiceDate),
             purchaseDate: _invoiceDate,
             category: m['category']?.toString() ?? (ref.read(isChocolateUserProvider) ? 'CHOCOLATE' : 'General'),
+            teaType: m['tea_type']?.toString() ?? '',
             hsnSac: m['hsn_sac']?.toString() ?? '',
             grade: m['grade']?.toString() ?? '',
           ));
@@ -353,7 +372,7 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
 
   Future<void> _pickFileAndScan() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
       );
@@ -646,7 +665,6 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
     _invoiceNoController.dispose();
     _purchaseIdController.dispose();
     _vendorController.dispose();
-    _brandController.dispose();
     _roundOffController.dispose();
     _remarksController.dispose();
     _itemCountController.dispose();
@@ -1166,9 +1184,6 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
       final rawVendor = _vendorController.text.trim();
       final finalVendor = rawVendor.isNotEmpty ? TextStandardizer.normalizeBusinessText(rawVendor) : null;
 
-      final rawBrand = _brandController.text.trim();
-      final finalBrand = rawBrand.isNotEmpty ? TextStandardizer.normalizeBusinessText(rawBrand) : null;
-
       final rawPurchaseId = _purchaseIdController.text.trim();
       final finalPurchaseId = rawPurchaseId.isNotEmpty ? TextStandardizer.normalizeBusinessText(rawPurchaseId) : null;
 
@@ -1180,7 +1195,6 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
         'date': _invoiceDate.toIso8601String().split('T')[0],
         'invoice_no': finalInvoiceNo,
         'vendor': finalVendor,
-        'brand': finalBrand,
         'no_of_items': _items.length,
         'round_off_value': _roundOff,
         'payment_status': _paymentStatus,
@@ -1229,7 +1243,6 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
             _ocrSuccessMessage = null;
             _invoiceNoController.clear();
             _vendorController.clear();
-            _brandController.clear();
             _roundOffController.text = '0.00';
             _remarksController.clear();
             _applyInitialData();
@@ -1533,7 +1546,6 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
                   _ocrSuccessMessage = null;
                   _invoiceNoController.clear();
                   _vendorController.clear();
-                  _brandController.clear();
                   _roundOffController.text = '0.00';
                   _remarksController.clear();
                   _applyInitialData();
@@ -1663,27 +1675,12 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: StandardizedTextField(
-                  controller: _vendorController,
-                  labelText: 'Vendor / Supplier Name (Optional)',
-                  hintText: 'e.g. JAI AGENCIES',
-                  prefixIcon: const Icon(Icons.storefront_outlined, size: 18),
-                  referenceCandidates: existingVendors,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: StandardizedTextField(
-                  controller: _brandController,
-                  labelText: 'Brand (Optional)',
-                  hintText: 'e.g. TATA, MDH',
-                  prefixIcon: const Icon(Icons.branding_watermark_outlined, size: 18),
-                ),
-              ),
-            ],
+          StandardizedTextField(
+            controller: _vendorController,
+            labelText: 'Vendor / Supplier Name (Optional)',
+            hintText: 'e.g. JAI AGENCIES',
+            prefixIcon: const Icon(Icons.storefront_outlined, size: 18),
+            referenceCandidates: existingVendors,
           ),
           const SizedBox(height: 12),
           Row(
@@ -2268,9 +2265,20 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
               ],
               const SizedBox(height: 12),
 
-              // Category and Centralized UOM
+              // Brand and Category
               Row(
                 children: [
+                  Expanded(
+                    flex: 5,
+                    child: StandardizedTextField(
+                      controller: item.brandController,
+                      labelText: 'Brand (Optional)',
+                      hintText: 'e.g. TATA, CADBURY',
+                      prefixIcon: const Icon(Icons.branding_watermark_outlined, size: 16),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     flex: 5,
                     child: TextFormField(
@@ -2283,7 +2291,73 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
                       onChanged: (_) => setState(() {}),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Tea / Tea Type (Optional)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextFormField(
+                    controller: item.teaTypeController,
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      labelText: 'Tea (Optional)',
+                      hintText: 'e.g. CTC, Green, Orthodox',
+                      prefixIcon: const Icon(Icons.emoji_food_beverage_outlined, size: 16),
+                      suffixIcon: item.teaTypeController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, size: 16),
+                              onPressed: () {
+                                setState(() {
+                                  item.teaTypeController.clear();
+                                });
+                              },
+                            )
+                          : null,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: ['CTC', 'Green', 'Orthodox'].map((teaOption) {
+                      final isSelected = item.teaTypeController.text.trim().toLowerCase() ==
+                          teaOption.toLowerCase();
+                      return FilterChip(
+                        label: Text(
+                          teaOption,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            color: isSelected ? Colors.white : AppColors.textMuted,
+                          ),
+                        ),
+                        selected: isSelected,
+                        selectedColor: const Color(0xFF10B981).withValues(alpha: 0.35),
+                        backgroundColor: const Color(0xFF0F172A),
+                        side: BorderSide(
+                          color: isSelected ? const Color(0xFF10B981) : const Color(0xFF334155),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        showCheckmark: false,
+                        onSelected: (selected) {
+                          setState(() {
+                            item.teaTypeController.text = selected ? teaOption : '';
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Centralized UOM and HSN / SAC
+              Row(
+                children: [
                   Expanded(
                     flex: 5,
                     child: UomDropdown(
@@ -2292,6 +2366,20 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
                       onChanged: (val) {
                         if (val != null) setState(() => item.unit = val);
                       },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 5,
+                    child: TextFormField(
+                      controller: item.hsnController,
+                      style: GoogleFonts.jetBrainsMono(fontSize: 13),
+                      decoration: const InputDecoration(
+                        labelText: 'HSN / SAC (Optional)',
+                        hintText: 'e.g. 0902',
+                        prefixIcon: Icon(Icons.numbers_outlined, size: 16),
+                      ),
+                      onChanged: (_) => setState(() {}),
                     ),
                   ),
                 ],
@@ -2517,37 +2605,16 @@ class _AddInvoiceScreenState extends ConsumerState<AddInvoiceScreen> {
               ],
               const SizedBox(height: 12),
 
-              // Reorder Level and HSN / SAC
-              Row(
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: TextFormField(
-                      controller: item.reorderController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: const TextStyle(fontSize: 13),
-                      decoration: const InputDecoration(
-                        labelText: 'Reorder Level (Optional)',
-                        prefixIcon: Icon(Icons.inventory_2_outlined, size: 16),
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 5,
-                    child: TextFormField(
-                      controller: item.hsnController,
-                      style: GoogleFonts.jetBrainsMono(fontSize: 13),
-                      decoration: const InputDecoration(
-                        labelText: 'HSN / SAC (Optional)',
-                        hintText: 'e.g. 0902',
-                        prefixIcon: Icon(Icons.numbers_outlined, size: 16),
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
+              // Reorder Level
+              TextFormField(
+                controller: item.reorderController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(fontSize: 13),
+                decoration: const InputDecoration(
+                  labelText: 'Reorder Level (Optional)',
+                  prefixIcon: Icon(Icons.inventory_2_outlined, size: 16),
+                ),
+                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
 

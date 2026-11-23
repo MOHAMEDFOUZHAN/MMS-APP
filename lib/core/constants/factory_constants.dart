@@ -35,7 +35,10 @@ class FactoryConstants {
     'Kitchen',
     'General',
     'Packaging',
-    'Store Bay',
+    'Spices',
+    'Varkey',
+    'Oil',
+    'Varkey and Oil',
   ];
 
   // --------------------------------------------------------------------------

@@ -314,6 +314,7 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
     // Location breakdown text to clearly distinguish total stock from locations
     final parts = <String>[];
     if (item.adminStock > 0.0001) parts.add('Admin: ${QuantityFormatter.formatClean(item.adminStock)}');
+    if (item.storeHouseStock > 0.0001) parts.add('Store House: ${QuantityFormatter.formatClean(item.storeHouseStock)}');
     if (item.teaStock > 0.0001) parts.add('Tea: ${QuantityFormatter.formatClean(item.teaStock)}');
     if (item.chocolateStock > 0.0001) parts.add('Choc: ${QuantityFormatter.formatClean(item.chocolateStock)}');
     if (item.otherStock > 0.0001) parts.add('Other: ${QuantityFormatter.formatClean(item.otherStock)}');
@@ -437,6 +438,7 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
 
     final parts = <String>[];
     if (item.adminStock > 0.0001) parts.add('Admin: ${QuantityFormatter.formatClean(item.adminStock)}');
+    if (item.storeHouseStock > 0.0001) parts.add('Store House: ${QuantityFormatter.formatClean(item.storeHouseStock)}');
     if (item.teaStock > 0.0001) parts.add('Tea: ${QuantityFormatter.formatClean(item.teaStock)}');
     if (item.chocolateStock > 0.0001) parts.add('Choc: ${QuantityFormatter.formatClean(item.chocolateStock)}');
     if (item.otherStock > 0.0001) parts.add('Other: ${QuantityFormatter.formatClean(item.otherStock)}');

@@ -33,23 +33,23 @@ class MaterialDirectoryRow {
 class DailyLedgerRow {
   final String materialCode;
   final String description;
+  final String category;
   final String unit;
   final double openingStock;
   final double purchased;
   final double transferOut;
   final double returnIn;
-  final double dispatched;
   final double closingStock;
 
   DailyLedgerRow({
     required this.materialCode,
     required this.description,
+    this.category = 'General',
     required this.unit,
     required this.openingStock,
     required this.purchased,
     required this.transferOut,
     required this.returnIn,
-    required this.dispatched,
     required this.closingStock,
   });
 
@@ -57,13 +57,65 @@ class DailyLedgerRow {
     return DailyLedgerRow(
       materialCode: json['material_code']?.toString() ?? '',
       description: json['description']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'General',
       unit: json['unit']?.toString() ?? 'kg',
       openingStock: (json['opening_stock'] as num?)?.toDouble() ?? 0.0,
       purchased: (json['purchased'] as num?)?.toDouble() ?? 0.0,
       transferOut: (json['transfer_out'] as num?)?.toDouble() ?? 0.0,
       returnIn: (json['return_in'] as num?)?.toDouble() ?? 0.0,
-      dispatched: (json['dispatched'] as num?)?.toDouble() ?? 0.0,
       closingStock: (json['closing_stock'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
+class DailyInwardDetail {
+  final String invoiceId;
+  final String invoiceNo;
+  final DateTime? invoiceDate;
+  final String vendor;
+  final String materialCode;
+  final double quantity;
+  final String unit;
+  final double unitPrice;
+  final String lotNo;
+  final String batchNo;
+  final String remarks;
+
+  DailyInwardDetail({
+    required this.invoiceId,
+    required this.invoiceNo,
+    this.invoiceDate,
+    required this.vendor,
+    required this.materialCode,
+    required this.quantity,
+    required this.unit,
+    required this.unitPrice,
+    required this.lotNo,
+    required this.batchNo,
+    this.remarks = '',
+  });
+
+  factory DailyInwardDetail.fromJson(Map<String, dynamic> json) {
+    final inv = json['invoices'] as Map<String, dynamic>?;
+    DateTime? parsedDate;
+    if (inv != null && inv['date'] != null) {
+      parsedDate = DateTime.tryParse(inv['date'].toString());
+    } else if (json['date'] != null) {
+      parsedDate = DateTime.tryParse(json['date'].toString());
+    }
+
+    return DailyInwardDetail(
+      invoiceId: (json['invoice_id'] ?? inv?['id'])?.toString() ?? '',
+      invoiceNo: (inv?['invoice_no'] ?? json['invoice_no'])?.toString() ?? 'N/A',
+      invoiceDate: parsedDate,
+      vendor: (inv?['vendor'] ?? json['vendor'])?.toString() ?? 'Unknown Vendor',
+      materialCode: json['material']?.toString() ?? json['material_code']?.toString() ?? '',
+      quantity: (json['quantity'] as num?)?.toDouble() ?? 0.0,
+      unit: json['unit']?.toString() ?? 'kg',
+      unitPrice: (json['unit_price'] as num?)?.toDouble() ?? 0.0,
+      lotNo: json['lot_no']?.toString() ?? '',
+      batchNo: json['batch_no']?.toString() ?? '',
+      remarks: (inv?['remarks'] ?? json['remarks'])?.toString() ?? '',
     );
   }
 }

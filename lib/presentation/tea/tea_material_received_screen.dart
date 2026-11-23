@@ -7,6 +7,7 @@ import '../../core/formatters/quantity_formatter.dart';
 import '../../core/services/pdf_export_service.dart';
 import '../../core/theme/glass_widgets.dart';
 import '../../data/models/tea_material_received_model.dart';
+import '../../data/repositories/tea_consumption_repository.dart';
 import '../../shared/widgets/confirmation_dialog.dart';
 import '../../shared/widgets/empty_state_widget.dart';
 import '../../shared/widgets/global_search_filter_bar.dart';
@@ -340,6 +341,31 @@ class _TeaMaterialReceivedScreenState extends ConsumerState<TeaMaterialReceivedS
                           ),
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      // Vendor Information Field
+                      Row(
+                        children: [
+                          const Icon(Icons.storefront_outlined, size: 13, color: AppColors.secondary),
+                          const SizedBox(width: 4),
+                          const Text(
+                            'Vendor: ',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                          ),
+                          Expanded(
+                            child: Text(
+                              item.vendorName.isNotEmpty ? item.vendorName : 'N/A',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: (item.vendorName.isEmpty || item.vendorName == 'N/A')
+                                    ? AppColors.textMuted
+                                    : AppColors.secondary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -410,23 +436,40 @@ class _TeaMaterialReceivedScreenState extends ConsumerState<TeaMaterialReceivedS
                     ),
                   ],
                 ),
-                if (hasBalance)
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF8B5CF6).withValues(alpha: 0.2),
-                      foregroundColor: const Color(0xFFC4B5FD),
-                      side: const BorderSide(color: Color(0xFF8B5CF6), width: 1),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      visualDensity: VisualDensity.compact,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF06B6D4),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.confirmation_number_outlined, size: 14),
+                      label: const Text('FIFO Lots', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      onPressed: () => _showFifoLotsDialog(item),
                     ),
-                    icon: const Icon(Icons.keyboard_return_rounded, size: 14),
-                    label: const Text(
-                      'Return to Admin',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
-                    onPressed: () => _openReturnDialog(item),
-                  ),
+                    if (hasBalance) ...[
+                      const SizedBox(width: 6),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF8B5CF6).withValues(alpha: 0.2),
+                          foregroundColor: const Color(0xFFC4B5FD),
+                          side: const BorderSide(color: Color(0xFF8B5CF6), width: 1),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          visualDensity: VisualDensity.compact,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        icon: const Icon(Icons.keyboard_return_rounded, size: 14),
+                        label: const Text(
+                          'Return to Admin',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
+                        onPressed: () => _openReturnDialog(item),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
           ],
@@ -485,6 +528,150 @@ class _TeaMaterialReceivedScreenState extends ConsumerState<TeaMaterialReceivedS
                 style: const TextStyle(fontSize: 9, color: AppColors.textMuted),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showFifoLotsDialog(TeaMaterialReceivedModel item) async {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0F172A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFF1E293B)),
+        ),
+        title: Row(
+          children: [
+            const Icon(Icons.confirmation_number_outlined, color: Color(0xFF06B6D4), size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'FIFO Lots: ${item.description}',
+                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 440,
+          child: FutureBuilder<List<TeaFifoLotModel>>(
+            future: ref.read(teaConsumptionRepositoryProvider).fetchMaterialFifoLots(item.materialCode),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF06B6D4))),
+                );
+              }
+              final lots = snapshot.data ?? [];
+              if (lots.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'No individual FIFO lot allocations recorded. Material is tracked under standard Day-of-Year lot numbering.',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                );
+              }
+
+              return ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: lots.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, idx) {
+                    final lot = lots[idx];
+                    return Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: lot.isOldestFifo
+                            ? const Color(0xFF06B6D4).withValues(alpha: 0.1)
+                            : const Color(0xFF1E293B).withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: lot.isOldestFifo
+                              ? const Color(0xFF06B6D4).withValues(alpha: 0.4)
+                              : const Color(0xFF334155),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    'LOT ${lot.lotNo}',
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFF06B6D4),
+                                    ),
+                                  ),
+                                  if (lot.isOldestFifo) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: const Text(
+                                        '★ OLDEST FIFO',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w900,
+                                          color: Color(0xFFF59E0B),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              Text(
+                                AppDateFormatter.format(lot.receivedDate),
+                                style: GoogleFonts.jetBrainsMono(fontSize: 11, color: AppColors.textMuted),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Received: ${QuantityFormatter.formatClean(lot.transferredQty)} ${lot.uom}',
+                                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                              ),
+                              Text(
+                                'Available: ${QuantityFormatter.formatClean(lot.availableQty)} ${lot.uom}',
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF10B981),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close', style: TextStyle(color: AppColors.accent)),
           ),
         ],
       ),

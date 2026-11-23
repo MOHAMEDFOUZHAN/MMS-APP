@@ -61,10 +61,14 @@ def build_flutter_apk(clean=False, universal=False):
     if not os.path.exists(flutter_bin):
         flutter_bin = "flutter"
 
+    env = os.environ.copy()
+    env["TEMP"] = r"D:\tmp"
+    env["TMP"] = r"D:\tmp"
+
     if clean:
         print("\n[BUILD] Running fresh flutter clean and flutter pub get...", flush=True)
-        subprocess.run([flutter_bin, "clean"], cwd=os.path.dirname(__file__))
-        subprocess.run([flutter_bin, "pub", "get"], cwd=os.path.dirname(__file__))
+        subprocess.run([flutter_bin, "clean"], cwd=os.path.dirname(__file__), env=env)
+        subprocess.run([flutter_bin, "pub", "get"], cwd=os.path.dirname(__file__), env=env)
 
     print("\n[BUILD] Cleaning old APK outputs to prevent stale releases...", flush=True)
     out_dir = os.path.join(os.path.dirname(__file__), "build", "app", "outputs", "flutter-apk")
@@ -97,7 +101,7 @@ def build_flutter_apk(clean=False, universal=False):
         print("[BUILD] Compiling fresh release APK with Flutter (--split-per-abi)...", flush=True)
         cmd = [flutter_bin, "build", "apk", "--split-per-abi"]
 
-    result = subprocess.run(cmd, cwd=os.path.dirname(__file__))
+    result = subprocess.run(cmd, cwd=os.path.dirname(__file__), env=env)
     if result.returncode != 0:
         print("[ERROR] Flutter build failed.", flush=True)
         sys.exit(1)

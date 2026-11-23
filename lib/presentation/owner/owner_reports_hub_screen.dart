@@ -34,7 +34,7 @@ class OwnerReportsHubScreen extends StatelessWidget {
       ),
       _ReportCardDef(
         id: 'R02',
-        title: 'Daily Stock Ledger',
+        title: 'Daily Stock Report',
         icon: Icons.calendar_view_day_rounded,
         accent: const Color(0xFF06B6D4),
         screenBuilder: () => const DailyStockLedgerReport(),

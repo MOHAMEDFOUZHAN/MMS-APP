@@ -10,6 +10,7 @@ import 'mur_report.dart';
 import 'out_of_stock_report.dart';
 import 'reorder_report.dart';
 import 'storage_report.dart';
+import 'tea_production_yield_report_screen.dart';
 import '../tea/tea_consume_screen.dart';
 
 class ReportsHubScreen extends StatelessWidget {
@@ -26,7 +27,7 @@ class ReportsHubScreen extends StatelessWidget {
         screen: const MaterialDirectoryReport(),
       ),
       _ReportDef(
-        title: 'Daily Stock Ledger',
+        title: 'Daily Stock Report',
         icon: Icons.calendar_view_day_rounded,
         color: AppColors.accent,
         screen: const DailyStockLedgerReport(),
@@ -48,6 +49,12 @@ class ReportsHubScreen extends StatelessWidget {
         icon: Icons.inventory_2_rounded,
         color: const Color(0xFF10B981),
         screen: const TeaConsumeScreen(),
+      ),
+      _ReportDef(
+        title: 'Tea Production & Yield Reconciliation Report',
+        icon: Icons.fact_check_rounded,
+        color: const Color(0xFF06B6D4),
+        screen: const TeaProductionYieldReportScreen(),
       ),
       _ReportDef(
         title: 'Reorder Level Report',

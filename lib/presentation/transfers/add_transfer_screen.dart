@@ -10,8 +10,10 @@ import '../../core/formatters/app_date_formatter.dart';
 import '../../core/formatters/quantity_formatter.dart';
 import '../../core/theme/glass_widgets.dart';
 import '../../core/utils/text_standardizer.dart';
+import '../../core/services/department_storage_service.dart';
 import '../../shared/widgets/standardized_text_field.dart';
 import '../providers/app_providers.dart';
+import '../providers/tea_store_house_providers.dart';
 
 class AddTransferScreen extends ConsumerStatefulWidget {
   final TransferModel? existingTransfer;
@@ -26,6 +28,8 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
   final _outwardController = TextEditingController(text: '0.000');
   final _returnController = TextEditingController(text: '0.000');
   final _personController = TextEditingController();
+  late final TextEditingController _departmentController;
+  final FocusNode _departmentFocusNode = FocusNode();
 
   // Selected Material Master info (Raw Materials Only from Inward Purchases)
   String _selectedCode = '';
@@ -37,7 +41,6 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
   MaterialLotModel? _selectedLot;
   bool _isLoadingLots = false;
 
-  String _selectedDepartment = 'General';
   bool _isSaving = false;
 
   bool get _isEditMode => widget.existingTransfer != null;
@@ -47,7 +50,10 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     super.initState();
     final isTea = ref.read(isTeaUserProvider);
     final isChoc = ref.read(isChocolateUserProvider);
-    _selectedDepartment = isChoc ? 'Chocolate' : (isTea ? 'Tea' : 'General');
+    final initialDept = widget.existingTransfer != null && widget.existingTransfer!.department.isNotEmpty
+        ? widget.existingTransfer!.department
+        : (isChoc ? 'Chocolate' : (isTea ? 'Tea' : 'General'));
+    _departmentController = TextEditingController(text: initialDept);
 
     if (isTea || isChoc) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -70,7 +76,7 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
       _selectedCode = t.code;
       _selectedDescription = t.description;
       _selectedUnit = t.units;
-      _selectedDepartment = t.department.isNotEmpty ? t.department : (isChoc ? 'Chocolate' : 'Tea');
+      _departmentController.text = t.department.isNotEmpty ? t.department : (isChoc ? 'Chocolate' : 'Tea');
       _personController.text = t.person;
       _outwardController.text = t.outward.toStringAsFixed(3);
       _returnController.text = t.returnUnits.toStringAsFixed(3);
@@ -83,6 +89,8 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     _outwardController.dispose();
     _returnController.dispose();
     _personController.dispose();
+    _departmentController.dispose();
+    _departmentFocusNode.dispose();
     super.dispose();
   }
 
@@ -250,13 +258,21 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
       return;
     }
 
+    final dept = TextStandardizer.collapseSpaces(_departmentController.text);
+    if (dept.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select or enter a department.')),
+      );
+      return;
+    }
+
     // Transfer quantity exceeds current lot
     final primaryLot = _selectedLot ?? (_availableLots.isNotEmpty ? _availableLots.first : null);
     if (_outward > 0 && primaryLot != null && _outward > primaryLot.availableQuantity) {
       final allocations = _calculateLotAllocations(_outward);
       if (allocations.length > 1) {
         final confirmed = await _showMultiLotConfirmationDialog(primaryLot, allocations);
-        if (!confirmed) return;
+        if (!confirmed || !mounted) return;
       }
     }
 
@@ -265,12 +281,15 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     try {
       final repo = ref.read(transfersRepositoryProvider);
 
+      // Save department for future autocomplete / dropdown choices
+      await DepartmentStorageService.saveDepartment(dept);
+
       if (_isEditMode) {
         await repo.updateTransfer(
           transferId: widget.existingTransfer!.id,
           code: TextStandardizer.normalizeCode(_selectedCode),
           lotNo: _selectedLot?.lotNo ?? widget.existingTransfer!.lotNo,
-          department: TextStandardizer.normalizeBusinessText(_selectedDepartment),
+          department: TextStandardizer.normalizeBusinessText(dept),
           person: TextStandardizer.normalizeBusinessText(_personController.text),
           outward: _outward,
           returnUnits: _returnUnits,
@@ -280,7 +299,7 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
         await repo.createTransfer(
           code: TextStandardizer.normalizeCode(_selectedCode),
           lotNo: _selectedLot?.lotNo,
-          department: TextStandardizer.normalizeBusinessText(_selectedDepartment),
+          department: TextStandardizer.normalizeBusinessText(dept),
           person: TextStandardizer.normalizeBusinessText(_personController.text),
           outward: _outward,
           returnUnits: _returnUnits,
@@ -292,6 +311,9 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
       ref.invalidate(materialsListProvider);
       ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(transferMaterialsProvider);
+      ref.invalidate(transferDepartmentsProvider);
+      ref.invalidate(teaStoreHouseSummaryProvider);
+      ref.invalidate(teaStoreHouseTransactionsProvider);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -426,6 +448,8 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     }
 
     final transferMaterialsAsync = ref.watch(transferMaterialsProvider);
+    final departmentsAsync = ref.watch(transferDepartmentsProvider);
+    final departmentsList = departmentsAsync.valueOrNull ?? FactoryConstants.departments;
 
     return Scaffold(
       appBar: AppBar(
@@ -688,19 +712,127 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
 
                       const SizedBox(height: 16),
 
-                      // ── Department ──────────────────────────────────────────
-                      DropdownButtonFormField<String>(
-                        value: _selectedDepartment,
-                        dropdownColor: const Color(0xFF0F172A),
-                        decoration: const InputDecoration(
-                          labelText: 'Transfer To Department *',
-                          prefixIcon: Icon(Icons.business_rounded, size: 18),
-                        ),
-                        items: FactoryConstants.departments
-                            .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                            .toList(),
-                        onChanged: (val) {
-                          if (val != null) setState(() => _selectedDepartment = val);
+                      // ── Department (Typeable & Dropdown) ─────────────────────
+                      RawAutocomplete<String>(
+                        textEditingController: _departmentController,
+                        focusNode: _departmentFocusNode,
+                        optionsBuilder: (TextEditingValue textEditingValue) {
+                          if (textEditingValue.text.isEmpty) {
+                            return departmentsList;
+                          }
+                          final q = textEditingValue.text.trim().toLowerCase();
+                          return departmentsList.where(
+                            (d) => d.toLowerCase().contains(q),
+                          );
+                        },
+                        onSelected: (String selection) {
+                          setState(() {
+                            _departmentController.text = selection;
+                          });
+                        },
+                        optionsViewBuilder: (context, onSelected, options) {
+                          if (options.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          final mediaWidth = MediaQuery.of(context).size.width;
+                          final boxWidth = (mediaWidth - 64).clamp(280.0, 480.0);
+                          return Align(
+                            alignment: Alignment.topLeft,
+                            child: Material(
+                              elevation: 8,
+                              color: const Color(0xFF0F172A),
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                constraints: BoxConstraints(maxHeight: 220, maxWidth: boxWidth),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0F172A),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppColors.glassBorder),
+                                ),
+                                child: ListView.separated(
+                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  shrinkWrap: true,
+                                  itemCount: options.length,
+                                  separatorBuilder: (_, __) => const Divider(color: AppColors.glassBorder, height: 1),
+                                  itemBuilder: (context, index) {
+                                    final opt = options.elementAt(index);
+                                    return ListTile(
+                                      dense: true,
+                                      leading: const Icon(Icons.business_outlined, size: 16, color: AppColors.primaryLight),
+                                      title: Text(
+                                        opt,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      trailing: const Icon(Icons.north_west_rounded, size: 14, color: AppColors.textMuted),
+                                      onTap: () => onSelected(opt),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                          return TextFormField(
+                            controller: controller,
+                            focusNode: focusNode,
+                            textCapitalization: TextCapitalization.words,
+                            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.white),
+                            decoration: InputDecoration(
+                              labelText: 'Transfer To Department *',
+                              hintText: 'Select or type department...',
+                              prefixIcon: const Icon(Icons.business_rounded, size: 18),
+                              suffixIcon: PopupMenuButton<String>(
+                                icon: const Icon(Icons.arrow_drop_down, color: AppColors.primaryLight, size: 24),
+                                tooltip: 'Select Department',
+                                color: const Color(0xFF0F172A),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  side: const BorderSide(color: AppColors.glassBorder),
+                                ),
+                                constraints: const BoxConstraints(maxHeight: 280),
+                                onSelected: (String val) {
+                                  controller.text = val;
+                                  setState(() {});
+                                },
+                                itemBuilder: (BuildContext context) {
+                                  return departmentsList.map((String dept) {
+                                    final isSelected = controller.text.trim().toLowerCase() == dept.toLowerCase();
+                                    return PopupMenuItem<String>(
+                                      value: dept,
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.business_rounded,
+                                            size: 16,
+                                            color: isSelected ? AppColors.accent : AppColors.primaryLight,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              dept,
+                                              style: GoogleFonts.inter(
+                                                fontSize: 13,
+                                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                                color: isSelected ? AppColors.accent : Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                          if (isSelected)
+                                            const Icon(Icons.check, size: 16, color: AppColors.accent),
+                                        ],
+                                      ),
+                                    );
+                                  }).toList();
+                                },
+                              ),
+                            ),
+                            validator: (val) => val == null || val.trim().isEmpty ? 'Department required' : null,
+                          );
                         },
                       ),
                       const SizedBox(height: 12),

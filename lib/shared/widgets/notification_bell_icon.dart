@@ -8,10 +8,12 @@ import 'notifications_sheet.dart';
 
 class NotificationBellIcon extends ConsumerWidget {
   final Function(String referenceType, String referenceId)? onNavigateToReference;
+  final bool isCompact;
 
   const NotificationBellIcon({
     super.key,
     this.onNavigateToReference,
+    this.isCompact = false,
   });
 
   @override
@@ -23,8 +25,11 @@ class NotificationBellIcon extends ConsumerWidget {
       alignment: Alignment.center,
       children: [
         IconButton(
-          icon: const Icon(Icons.notifications_outlined, size: 22, color: AppColors.textPrimary),
+          icon: Icon(Icons.notifications_outlined, size: isCompact ? 20 : 22, color: AppColors.textPrimary),
           tooltip: 'Notifications & Alerts',
+          padding: isCompact ? const EdgeInsets.all(4) : const EdgeInsets.all(8),
+          constraints: isCompact ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,
+          splashRadius: isCompact ? 18 : 22,
           onPressed: () {
             NotificationsSheet.show(
               context,

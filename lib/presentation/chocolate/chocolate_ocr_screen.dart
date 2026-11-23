@@ -144,7 +144,7 @@ class _ChocolateOcrScreenState extends ConsumerState<ChocolateOcrScreen> {
     setState(() => _productNameError = null);
 
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
       );
@@ -1149,464 +1149,27 @@ class _ChocolateOcrScreenState extends ConsumerState<ChocolateOcrScreen> {
       return;
     }
 
-    String spokenResult = '';
-
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (bottomSheetContext) {
-        _speechService.startListening(
-          onResult: (text, suggestions) {
-            spokenResult = text;
-          },
-        );
-
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final locale = _speechService.selectedLocale;
-
-            return Container(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-              decoration: const BoxDecoration(
-                color: Color(0xFF0F172A),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                border: Border(top: BorderSide(color: Color(0xFFD97706), width: 2)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD97706).withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.mic_rounded, color: Color(0xFFF59E0B), size: 20),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Voice Product Name Input',
-                              style: GoogleFonts.inter(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            Text(
-                              'Speak finished chocolate name into microphone',
-                              style: GoogleFonts.inter(fontSize: 11, color: AppColors.textMuted),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
-                        onPressed: () {
-                          _speechService.cancelListening();
-                          Navigator.pop(bottomSheetContext);
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Language Switcher Chips
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: ChocolateSpeechService.supportedLocales.map((loc) {
-                        final isSelected = loc.id == locale.id;
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: ChoiceChip(
-                            label: Text(loc.label),
-                            labelStyle: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                              color: isSelected ? Colors.white : AppColors.textSecondary,
-                            ),
-                            selected: isSelected,
-                            selectedColor: const Color(0xFFD97706),
-                            backgroundColor: const Color(0xFF1E293B),
-                            side: BorderSide(
-                              color: isSelected ? const Color(0xFFF59E0B) : AppColors.glassBorder,
-                            ),
-                            onSelected: (selected) {
-                              if (selected) {
-                                _speechService.setSelectedLocale(loc);
-                                setModalState(() {});
-                                _speechService.cancelListening().then((_) {
-                                  _speechService.startListening(
-                                    onResult: (text, suggestions) {
-                                      spokenResult = text;
-                                      setModalState(() {});
-                                    },
-                                  );
-                                });
-                              }
-                            },
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Animated Soundwave Pulsing Microphone Icon
-                  ValueListenableBuilder<double>(
-                    valueListenable: _speechService.soundLevelNotifier,
-                    builder: (context, level, child) {
-                      final scale = 1.0 + (level * 0.35);
-                      return Transform.scale(
-                        scale: scale,
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFD97706), Color(0xFFB45309)],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFD97706).withValues(alpha: 0.3 + (level * 0.4)),
-                                blurRadius: 16 + (level * 16),
-                                spreadRadius: 4 + (level * 8),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(Icons.mic_rounded, color: Colors.white, size: 36),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-
-                  ValueListenableBuilder<SpeechStatus>(
-                    valueListenable: _speechService.statusNotifier,
-                    builder: (context, status, child) {
-                      String statusText = 'Listening... Speak product name now';
-                      Color statusColor = const Color(0xFFF59E0B);
-
-                      if (status == SpeechStatus.completed) {
-                        statusText = 'Speech captured. Review below.';
-                        statusColor = const Color(0xFF10B981);
-                      } else if (status == SpeechStatus.error) {
-                        statusText = _speechService.errorMessage ?? 'Speech error occurred. Please try again.';
-                        statusColor = AppColors.danger;
-                      }
-
-                      return Text(
-                        statusText,
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: statusColor,
-                        ),
-                        textAlign: TextAlign.center,
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  Container(
-                    width: double.infinity,
-                    constraints: const BoxConstraints(minHeight: 60),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF020617),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF334155)),
-                    ),
-                    child: ValueListenableBuilder<String>(
-                      valueListenable: _speechService.wordsNotifier,
-                      builder: (context, words, child) {
-                        if (words.isEmpty) {
-                          return Center(
-                            child: Text(
-                              'e.g. "Dark Almond", "Mixed Box", "White Bar"...',
-                              style: GoogleFonts.inter(fontSize: 13, color: AppColors.textMuted, fontStyle: FontStyle.italic),
-                            ),
-                          );
-                        }
-                        return Text(
-                          words,
-                          style: GoogleFonts.inter(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                          textAlign: TextAlign.center,
-                        );
-                      },
-                    ),
-                  ),
-
-                  // Real-time Catalog Match Outcome & Suggestions
-                  ValueListenableBuilder<ProductMatchResult?>(
-                    valueListenable: _speechService.matchResultNotifier,
-                    builder: (context, matchResult, child) {
-                      if (matchResult == null || _speechService.currentWords.trim().isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-
-                      if (matchResult.isHighConfidence) {
-                        final product = matchResult.selectedProduct!;
-                        return Container(
-                          margin: const EdgeInsets.only(top: 10),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'High Confidence Catalog Match:',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: const Color(0xFF10B981),
-                                      ),
-                                    ),
-                                    Text(
-                                      product.productName,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              TextButton(
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFF10B981),
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                ),
-                                onPressed: () {
-                                  _speechService.stopListening();
-                                  Navigator.pop(bottomSheetContext);
-                                  setState(() {
-                                    _descriptionController.text = product.productName;
-                                    _isProductNameConfirmed = false;
-                                    _productSuggestions = [];
-                                    _productNameError = null;
-                                  });
-                                },
-                                child: const Text('SELECT', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-
-                      if (matchResult.isAmbiguous && matchResult.candidates.isNotEmpty) {
-                        return Container(
-                          margin: const EdgeInsets.only(top: 10),
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD97706).withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.help_outline_rounded, size: 14, color: Color(0xFFF59E0B)),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Ambiguous Match - Tap Your Exact Product:',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: const Color(0xFFF59E0B),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: matchResult.candidates.map((s) {
-                                  return ActionChip(
-                                    backgroundColor: const Color(0xFF1E293B),
-                                    side: const BorderSide(color: Color(0xFFF59E0B), width: 1.2),
-                                    label: Text(
-                                      s.product.productName,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    onPressed: () {
-                                      _speechService.stopListening();
-                                      Navigator.pop(bottomSheetContext);
-                                      setState(() {
-                                        _descriptionController.text = s.product.productName;
-                                        _isProductNameConfirmed = false;
-                                        _productSuggestions = [];
-                                        _productNameError = null;
-                                      });
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-
-                      if (matchResult.isNone) {
-                        return Container(
-                          margin: const EdgeInsets.only(top: 10),
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.info_outline_rounded, color: Color(0xFFEF4444), size: 16),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'No matching chocolate product found in catalog. Please speak clearly.',
-                                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFEF4444)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-
-                      return const SizedBox.shrink();
-                    },
-                  ),
-                  const SizedBox(height: 18),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.textMuted,
-                            side: const BorderSide(color: AppColors.glassBorder),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: const Text('Cancel'),
-                          onPressed: () {
-                            _speechService.cancelListening();
-                            Navigator.pop(bottomSheetContext);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 2,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFD97706),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            elevation: 0,
-                          ),
-                          icon: const Icon(Icons.check_rounded, size: 18),
-                          label: const Text('Use Product Name', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          onPressed: () async {
-                            final finalWords = await _speechService.stopListening();
-                            final selectedText = finalWords.trim().isNotEmpty
-                                ? finalWords.trim()
-                                : spokenResult.trim();
-
-                            if (selectedText.isEmpty) {
-                              if (bottomSheetContext.mounted) {
-                                Navigator.pop(bottomSheetContext);
-                              }
-                              return;
-                            }
-
-                            final match = _vocabService.matchProduct(selectedText);
-
-                            if (match.isHighConfidence) {
-                              if (bottomSheetContext.mounted) {
-                                Navigator.pop(bottomSheetContext);
-                              }
-                              if (mounted) {
-                                setState(() {
-                                  _descriptionController.text = match.selectedProduct!.productName;
-                                  _isProductNameConfirmed = false;
-                                  _productSuggestions = [];
-                                  _productNameError = null;
-                                });
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('✓ Recognized: ${match.selectedProduct!.productName}'),
-                                    backgroundColor: const Color(0xFF10B981),
-                                    duration: const Duration(seconds: 2),
-                                  ),
-                                );
-                              }
-                            } else if (match.isAmbiguous) {
-                              setModalState(() {});
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Ambiguous match. Please tap the correct registered product from the choices above.'),
-                                  backgroundColor: Color(0xFFD97706),
-                                  duration: Duration(seconds: 3),
-                                ),
-                              );
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('No approved chocolate product matched. Please repeat product name or select manually.'),
-                                  backgroundColor: AppColors.danger,
-                                  duration: Duration(seconds: 3),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+        return _ChocolateVoiceInputModal(
+          speechService: _speechService,
+          vocabService: _vocabService,
+          onProductSelected: (productName) {
+            setState(() {
+              _descriptionController.text = productName;
+              _isProductNameConfirmed = false;
+              _productSuggestions = [];
+              _productNameError = null;
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('✓ Recognized: $productName'),
+                backgroundColor: const Color(0xFF10B981),
+                duration: const Duration(seconds: 2),
               ),
             );
           },
@@ -2526,6 +2089,560 @@ class _ChocolateOcrScreenState extends ConsumerState<ChocolateOcrScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Interactive Voice Input Modal Bottom Sheet with delayed microphone startup,
+/// interactive tap-to-record/stop controls, and sound level visualization
+class _ChocolateVoiceInputModal extends StatefulWidget {
+  final ChocolateSpeechService speechService;
+  final ChocolateProductVocabularyService vocabService;
+  final ValueChanged<String> onProductSelected;
+
+  const _ChocolateVoiceInputModal({
+    required this.speechService,
+    required this.vocabService,
+    required this.onProductSelected,
+  });
+
+  @override
+  State<_ChocolateVoiceInputModal> createState() => _ChocolateVoiceInputModalState();
+}
+
+class _ChocolateVoiceInputModalState extends State<_ChocolateVoiceInputModal> {
+  String _spokenResult = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // Delay listening until after the modal bottom sheet entrance animation finishes
+    // so recognizer does not consume initial silence while the UI is sliding into view
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _startListening();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.speechService.cancelListening();
+    super.dispose();
+  }
+
+  Future<void> _startListening() async {
+    await widget.speechService.startListening(
+      onResult: (text, suggestions) {
+        if (mounted) {
+          setState(() {
+            _spokenResult = text;
+          });
+        }
+      },
+      listenFor: const Duration(seconds: 30),
+      pauseFor: const Duration(seconds: 8),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleListening() async {
+    if (widget.speechService.isListening) {
+      final words = await widget.speechService.stopListening();
+      if (mounted) {
+        setState(() {
+          _spokenResult = words;
+        });
+      }
+    } else {
+      await _startListening();
+    }
+  }
+
+  void _selectProductAndClose(String productName) {
+    widget.speechService.stopListening();
+    Navigator.of(context).pop();
+    widget.onProductSelected(productName);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = widget.speechService.selectedLocale;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0F172A),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: Color(0xFFD97706), width: 2)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD97706).withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.mic_rounded, color: Color(0xFFF59E0B), size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Voice Product Name Input',
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      'Speak finished chocolate name into microphone',
+                      style: GoogleFonts.inter(fontSize: 11, color: AppColors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+                onPressed: () {
+                  widget.speechService.cancelListening();
+                  Navigator.pop(context);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Language Switcher Chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: ChocolateSpeechService.supportedLocales.map((loc) {
+                final isSelected = loc.id == locale.id;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ChoiceChip(
+                    label: Text(loc.label),
+                    labelStyle: TextStyle(
+                      fontSize: 11,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      color: isSelected ? Colors.white : AppColors.textSecondary,
+                    ),
+                    selected: isSelected,
+                    selectedColor: const Color(0xFFD97706),
+                    backgroundColor: const Color(0xFF1E293B),
+                    side: BorderSide(
+                      color: isSelected ? const Color(0xFFF59E0B) : AppColors.glassBorder,
+                    ),
+                    onSelected: (selected) {
+                      if (selected) {
+                        widget.speechService.setSelectedLocale(loc);
+                        setState(() {});
+                        _startListening();
+                      }
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // Interactive Animated Soundwave Pulsing Microphone Button
+          ValueListenableBuilder<SpeechStatus>(
+            valueListenable: widget.speechService.statusNotifier,
+            builder: (context, status, _) {
+              final isListening = status == SpeechStatus.listening;
+
+              return ValueListenableBuilder<double>(
+                valueListenable: widget.speechService.soundLevelNotifier,
+                builder: (context, level, child) {
+                  final scale = isListening ? (1.0 + (level * 0.35)) : 1.0;
+                  return Tooltip(
+                    message: isListening ? 'Listening (Tap to pause)' : 'Tap microphone to speak',
+                    child: GestureDetector(
+                      onTap: _toggleListening,
+                      child: Transform.scale(
+                        scale: scale,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          width: 76,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: isListening
+                                  ? const [Color(0xFFD97706), Color(0xFFB45309)]
+                                  : const [Color(0xFF334155), Color(0xFF1E293B)],
+                            ),
+                            border: Border.all(
+                              color: isListening ? const Color(0xFFF59E0B) : const Color(0xFF64748B),
+                              width: isListening ? 2.5 : 2.0,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: isListening
+                                    ? const Color(0xFFD97706).withValues(alpha: 0.35 + (level * 0.4))
+                                    : Colors.black38,
+                                blurRadius: isListening ? (16 + (level * 16)) : 8,
+                                spreadRadius: isListening ? (3 + (level * 6)) : 0,
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                            color: isListening ? Colors.white : const Color(0xFFF59E0B),
+                            size: 38,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+
+          // Live Status text with clear instructions
+          ValueListenableBuilder<SpeechStatus>(
+            valueListenable: widget.speechService.statusNotifier,
+            builder: (context, status, child) {
+              String statusText = 'Listening... Speak product name now (Tap mic to stop)';
+              Color statusColor = const Color(0xFFF59E0B);
+              IconData statusIcon = Icons.graphic_eq_rounded;
+
+              if (status == SpeechStatus.completed) {
+                statusText = 'Speech captured. Review below or tap mic to re-record.';
+                statusColor = const Color(0xFF10B981);
+                statusIcon = Icons.check_circle_outline_rounded;
+              } else if (status == SpeechStatus.error) {
+                statusText = widget.speechService.errorMessage ?? 'Speech error occurred. Tap mic to retry.';
+                statusColor = AppColors.danger;
+                statusIcon = Icons.error_outline_rounded;
+              } else if (status == SpeechStatus.permissionDenied) {
+                statusText = 'Microphone permission denied. Grant access in device settings.';
+                statusColor = AppColors.danger;
+                statusIcon = Icons.lock_outline_rounded;
+              } else if (status == SpeechStatus.idle) {
+                statusText = widget.speechService.errorMessage ?? 'Tap microphone above to speak';
+                statusColor = const Color(0xFF94A3B8);
+                statusIcon = Icons.touch_app_rounded;
+              }
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(statusIcon, size: 14, color: statusColor),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      statusText,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: statusColor,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+
+          // Spoken transcription display
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(minHeight: 60),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF020617),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF334155)),
+            ),
+            child: ValueListenableBuilder<String>(
+              valueListenable: widget.speechService.wordsNotifier,
+              builder: (context, words, child) {
+                if (words.isEmpty) {
+                  return Center(
+                    child: Text(
+                      'e.g. "Dark Almond", "Mixed Box", "White Bar"...',
+                      style: GoogleFonts.inter(fontSize: 13, color: AppColors.textMuted, fontStyle: FontStyle.italic),
+                    ),
+                  );
+                }
+                return Column(
+                  children: [
+                    Text(
+                      words,
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: _startListening,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.refresh_rounded, size: 13, color: Color(0xFFF59E0B)),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Tap here to re-record',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFFF59E0B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+
+          // Real-time Catalog Match Outcome & Suggestions
+          ValueListenableBuilder<ProductMatchResult?>(
+            valueListenable: widget.speechService.matchResultNotifier,
+            builder: (context, matchResult, child) {
+              if (matchResult == null || widget.speechService.currentWords.trim().isEmpty) {
+                return const SizedBox.shrink();
+              }
+
+              if (matchResult.isHighConfidence) {
+                final product = matchResult.selectedProduct!;
+                return Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'High Confidence Catalog Match:',
+                              style: GoogleFonts.inter(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF10B981),
+                              ),
+                            ),
+                            Text(
+                              product.productName,
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF10B981),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        ),
+                        onPressed: () => _selectProductAndClose(product.productName),
+                        child: const Text('SELECT', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              if (matchResult.isAmbiguous && matchResult.candidates.isNotEmpty) {
+                return Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD97706).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.help_outline_rounded, size: 14, color: Color(0xFFF59E0B)),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Ambiguous Match - Tap Your Exact Product:',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFFF59E0B),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: matchResult.candidates.map((s) {
+                          return ActionChip(
+                            backgroundColor: const Color(0xFF1E293B),
+                            side: const BorderSide(color: Color(0xFFF59E0B), width: 1.2),
+                            label: Text(
+                              s.product.productName,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                            onPressed: () => _selectProductAndClose(s.product.productName),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              if (matchResult.isNone) {
+                return Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, color: Color(0xFFEF4444), size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'No matching chocolate product found in catalog. Please speak clearly.',
+                          style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFEF4444)),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return const SizedBox.shrink();
+            },
+          ),
+          const SizedBox(height: 18),
+
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textMuted,
+                    side: const BorderSide(color: AppColors.glassBorder),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const Text('Cancel'),
+                  onPressed: () {
+                    widget.speechService.cancelListening();
+                    Navigator.pop(context);
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD97706),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    elevation: 0,
+                  ),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Use Product Name', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  onPressed: () async {
+                    final finalWords = await widget.speechService.stopListening();
+                    if (!context.mounted) return;
+
+                    final selectedText = finalWords.trim().isNotEmpty
+                        ? finalWords.trim()
+                        : _spokenResult.trim();
+
+                    if (selectedText.isEmpty) {
+                      Navigator.pop(context);
+                      return;
+                    }
+
+                    final match = widget.vocabService.matchProduct(selectedText);
+
+                    if (match.isHighConfidence) {
+                      _selectProductAndClose(match.selectedProduct!.productName);
+                    } else if (match.isAmbiguous) {
+                      setState(() {});
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Ambiguous match. Please tap the correct registered product from the choices above.'),
+                          backgroundColor: Color(0xFFD97706),
+                          duration: Duration(seconds: 3),
+                        ),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('No approved chocolate product matched. Please repeat product name or select manually.'),
+                          backgroundColor: AppColors.danger,
+                          duration: Duration(seconds: 3),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

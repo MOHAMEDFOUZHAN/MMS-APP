@@ -9,28 +9,37 @@ import '../../data/models/material_model.dart';
 import '../../data/models/report_models.dart';
 import '../../data/models/transfer_model.dart';
 import '../../data/models/tea_material_received_model.dart';
+import '../../data/models/tea_production_yield_model.dart';
 import '../formatters/app_date_formatter.dart';
 import '../formatters/quantity_formatter.dart';
 
 class PdfExportService {
-  static const PdfColor _brandPrimary = PdfColor.fromInt(0xFF6366F1);
-  static const PdfColor _tableHeaderBg = PdfColor.fromInt(0xFF1E293B);
-  static const PdfColor _borderGrey = PdfColor.fromInt(0xFFCBD5E1);
+  static const PdfColor _brandPrimary = PdfColor.fromInt(0xFF1E3A8A); // Deep navy for high-contrast crisp print
+  static const PdfColor _tableHeaderBg = PdfColor.fromInt(0xFF0F172A); // Slate dark header
+  static const PdfColor _tableZebraBg = PdfColor.fromInt(0xFFF8FAFC); // Very light grey zebra row
+  static const PdfColor _borderGrey = PdfColor.fromInt(0xFFCBD5E1); // Crisp hairline border
+  static const PdfColor _borderDark = PdfColor.fromInt(0xFF94A3B8);
 
-  static Future<void> _outputPdf(pw.Document pdf, String filename, {bool share = false}) async {
+  static Future<void> _outputPdf(
+    pw.Document pdf,
+    String filename, {
+    bool share = false,
+    PdfPageFormat format = PdfPageFormat.a4,
+  }) async {
     final Uint8List bytes = await pdf.save();
     if (share) {
       await Printing.sharePdf(bytes: bytes, filename: filename);
     } else {
       await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => bytes,
+        onLayout: (PdfPageFormat _) async => bytes,
         name: filename,
+        format: format,
       );
     }
   }
 
   /// =========================================================================
-  /// 1. PROFESSIONAL TAX INVOICE / PURCHASE VOUCHER PDF (A4)
+  /// 1. PROFESSIONAL TAX INVOICE / PURCHASE VOUCHER PDF (A4 Portrait)
   /// =========================================================================
   static Future<void> printInvoice(InvoiceModel invoice, {bool share = false}) async {
     final pdf = pw.Document();
@@ -38,23 +47,23 @@ class PdfExportService {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        margin: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 20),
         header: (context) => _buildInvoiceHeader(invoice),
         build: (context) => [
           _buildInvoiceDetailsSection(invoice),
-          pw.SizedBox(height: 14),
+          pw.SizedBox(height: 12),
           _buildInvoiceItemsTable(invoice),
-          pw.SizedBox(height: 14),
+          pw.SizedBox(height: 12),
           _buildInvoiceTotalsSection(invoice),
-          pw.SizedBox(height: 24),
+          pw.SizedBox(height: 20),
           _buildSignatorySection(),
         ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • Material Management System'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Inward Purchase Voucher'),
       ),
     );
 
     final filename = 'Invoice_${invoice.invoiceNo.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}.pdf';
-    await _outputPdf(pdf, filename, share: share);
+    await _outputPdf(pdf, filename, share: share, format: PdfPageFormat.a4);
   }
 
   static pw.Widget _buildInvoiceHeader(InvoiceModel invoice) {
@@ -72,25 +81,38 @@ class PdfExportService {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text('BENCHMARK MMS',
-                  style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
+                  style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
               pw.Text('Material Management & Inward System',
-                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-              pw.Text('Confidential Inventory & Purchase Record',
-                  style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+                  style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey800)),
+              pw.Text('Factory Inventory & Inward Purchase Record',
+                  style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
             ],
           ),
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
               pw.Text('PURCHASE INVOICE',
-                  style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
-              pw.Text('Status: ${invoice.paymentStatus.toUpperCase()}',
+                  style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
+              pw.SizedBox(height: 2),
+              pw.Container(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: pw.BoxDecoration(
+                  color: invoice.paymentStatus.toLowerCase() == 'paid' ? PdfColors.green100 : PdfColors.orange100,
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
+                  border: pw.Border.all(
+                    color: invoice.paymentStatus.toLowerCase() == 'paid' ? PdfColors.green700 : PdfColors.orange700,
+                    width: 0.8,
+                  ),
+                ),
+                child: pw.Text(
+                  'STATUS: ${invoice.paymentStatus.toUpperCase()}',
                   style: pw.TextStyle(
-                      fontSize: 9,
-                      fontWeight: pw.FontWeight.bold,
-                      color: invoice.paymentStatus.toLowerCase() == 'paid'
-                          ? PdfColors.green700
-                          : PdfColors.orange700)),
+                    fontSize: 8.5,
+                    fontWeight: pw.FontWeight.bold,
+                    color: invoice.paymentStatus.toLowerCase() == 'paid' ? PdfColors.green800 : PdfColors.orange800,
+                  ),
+                ),
+              ),
             ],
           ),
         ],
@@ -102,43 +124,34 @@ class PdfExportService {
     return pw.Container(
       padding: const pw.EdgeInsets.all(10),
       decoration: pw.BoxDecoration(
-        color: const PdfColor.fromInt(0xFFF8FAFC),
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
         border: pw.Border.all(color: _borderGrey, width: 0.8),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+        color: _tableZebraBg,
       ),
       child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          // Vendor Details
           pw.Expanded(
-            flex: 6,
+            flex: 5,
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('VENDOR / SUPPLIER:',
-                    style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
-                pw.SizedBox(height: 2),
-                pw.Text(invoice.vendor.isNotEmpty ? invoice.vendor : 'Standard Vendor',
-                    style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                if (invoice.remarks.isNotEmpty) ...[
-                  pw.SizedBox(height: 3),
-                  pw.Text('Remarks: ${invoice.remarks}',
-                      style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
-                ],
+                _buildInfoLine('Vendor / Supplier:', invoice.vendor, isBold: true),
+                _buildInfoLine('Brand / Origin:', invoice.brand.isNotEmpty ? invoice.brand : 'Standard Factory'),
+                if (invoice.remarks.isNotEmpty)
+                  _buildInfoLine('Remarks:', invoice.remarks),
               ],
             ),
           ),
-          // Invoice Metadata
+          pw.SizedBox(width: 14),
           pw.Expanded(
-            flex: 4,
+            flex: 5,
             child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                _buildKeyVal('Invoice No:', invoice.invoiceNo),
-                _buildKeyVal('Invoice Date:', QuantityFormatter.formatDate(invoice.date)),
-                if (invoice.purchaseId.isNotEmpty)
-                  _buildKeyVal('Purchase ID:', invoice.purchaseId),
-                _buildKeyVal('Line Items:', invoice.items.isNotEmpty ? '${invoice.items.length}' : '${invoice.noOfItems}'),
+                _buildInfoLine('Invoice No:', invoice.invoiceNo, isBold: true),
+                _buildInfoLine('Invoice Date:', QuantityFormatter.formatDate(invoice.date)),
+                _buildInfoLine('Purchase ID:', invoice.purchaseId.isNotEmpty ? invoice.purchaseId : '-'),
               ],
             ),
           ),
@@ -147,14 +160,24 @@ class PdfExportService {
     );
   }
 
-  static pw.Widget _buildKeyVal(String label, String value) {
+  static pw.Widget _buildInfoLine(String label, String value, {bool isBold = false}) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 1),
+      padding: const pw.EdgeInsets.symmetric(vertical: 2),
       child: pw.Row(
-        mainAxisSize: pw.MainAxisSize.min,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.Text('$label ', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
-          pw.Text(value, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(
+            width: 95,
+            child: pw.Text(label, style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+          ),
+          pw.Expanded(
+            child: pw.Text(value,
+                style: pw.TextStyle(
+                  fontSize: 8.5,
+                  fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+                  color: PdfColors.black,
+                )),
+          ),
         ],
       ),
     );
@@ -163,15 +186,15 @@ class PdfExportService {
   static pw.Widget _buildInvoiceItemsTable(InvoiceModel invoice) {
     final headers = [
       '#',
-      'Material Code',
-      'Lot No',
-      'HSN/SAC',
+      'Material / Grade',
+      'Lot / Batch',
+      'HSN',
       'Qty',
       'Unit',
-      'Rate (INR)',
-      'Disc %',
-      'Net Amt',
-      'GST %',
+      'Rate',
+      'Disc',
+      'Taxable',
+      'GST',
       'Total (INR)'
     ];
 
@@ -180,13 +203,16 @@ class PdfExportService {
       final it = entry.value;
       final gst = it.gstPercentage > 0 ? it.gstPercentage : it.igstPercentage;
       final lot = it.lotNo.isNotEmpty ? it.lotNo : it.batchNo;
+      final desc = it.material;
+      final teaTag = it.teaType.isNotEmpty ? ' [${it.teaType}]' : '';
+
       return [
         idx.toString(),
-        it.material,
+        '$desc$teaTag',
         lot.isNotEmpty ? lot : '-',
         it.hsnSac.isNotEmpty ? it.hsnSac : '-',
-        QuantityFormatter.format3Decimals(it.quantity),
-        it.unit,
+        QuantityFormatter.formatClean(it.quantity),
+        it.unit.toUpperCase(),
         it.unitPrice.toStringAsFixed(2),
         it.discountPercentage > 0 ? '${it.discountPercentage}%' : '0%',
         it.itemSubtotal.toStringAsFixed(2),
@@ -198,23 +224,31 @@ class PdfExportService {
     return pw.TableHelper.fromTextArray(
       headers: headers,
       data: data,
-      headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8),
+      headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8.5),
       headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
       rowDecoration: const pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5)),
+        border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
       ),
-      cellStyle: const pw.TextStyle(fontSize: 7.5),
+      oddRowDecoration: const pw.BoxDecoration(
+        color: _tableZebraBg,
+        border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+      ),
+      cellStyle: const pw.TextStyle(fontSize: 8.5),
       cellAlignment: pw.Alignment.centerLeft,
       cellAlignments: {
         0: pw.Alignment.center,
+        1: pw.Alignment.centerLeft,
+        2: pw.Alignment.center,
+        3: pw.Alignment.center,
         4: pw.Alignment.centerRight,
+        5: pw.Alignment.center,
         6: pw.Alignment.centerRight,
         7: pw.Alignment.center,
         8: pw.Alignment.centerRight,
         9: pw.Alignment.center,
         10: pw.Alignment.centerRight,
       },
-      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 5),
     );
   }
 
@@ -222,40 +256,38 @@ class PdfExportService {
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        // Payment & Terms
         pw.Expanded(
           flex: 6,
           child: pw.Container(
             padding: const pw.EdgeInsets.all(8),
             decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: _borderGrey, width: 0.5),
+              border: pw.Border.all(color: _borderGrey, width: 0.8),
               borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
             ),
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('Terms & Notes:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
-                pw.SizedBox(height: 2),
-                pw.Text('1. Goods received in good condition as per Benchmark MMS storage register.',
-                    style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey700)),
-                pw.Text('2. Tax calculation conforms to Indian GST framework (CGST/SGST/IGST).',
-                    style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey700)),
-                pw.Text('3. Computer generated inward purchase voucher.',
-                    style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey700)),
+                pw.Text('Terms & Notes:', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                pw.SizedBox(height: 3),
+                pw.Text('1. Goods received in inspected condition as per Benchmark MMS inward register.',
+                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700)),
+                pw.Text('2. Tax calculation conforms to Indian GST framework (CGST / SGST / IGST).',
+                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700)),
+                pw.Text('3. Computer-generated official voucher. Validated by system audit ledger.',
+                    style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700)),
               ],
             ),
           ),
         ),
         pw.SizedBox(width: 14),
-        // Financial summary table
         pw.Expanded(
-          flex: 5,
+          flex: 4,
           child: pw.Container(
             padding: const pw.EdgeInsets.all(8),
             decoration: pw.BoxDecoration(
-              color: const PdfColor.fromInt(0xFFF8FAFC),
-              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
               border: pw.Border.all(color: _borderGrey, width: 0.8),
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+              color: _tableZebraBg,
             ),
             child: pw.Column(
               children: [
@@ -266,7 +298,7 @@ class PdfExportService {
                   _buildTotalRow('Total IGST:', 'INR ${invoice.totalIgst.toStringAsFixed(2)}'),
                 if (invoice.roundOffValue != 0)
                   _buildTotalRow('Round Off:', 'INR ${invoice.roundOffValue.toStringAsFixed(2)}'),
-                pw.Divider(thickness: 0.8, color: _brandPrimary),
+                pw.Divider(thickness: 1, color: _brandPrimary),
                 _buildTotalRow('Grand Total:', 'INR ${invoice.finalTotal.toStringAsFixed(2)}', isBold: true),
               ],
             ),
@@ -278,18 +310,18 @@ class PdfExportService {
 
   static pw.Widget _buildTotalRow(String label, String value, {bool isBold = false}) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 2),
+      padding: const pw.EdgeInsets.symmetric(vertical: 2.5),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(label,
               style: pw.TextStyle(
-                  fontSize: isBold ? 9 : 8,
+                  fontSize: isBold ? 9.5 : 8.5,
                   fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
                   color: isBold ? _brandPrimary : PdfColors.grey800)),
           pw.Text(value,
               style: pw.TextStyle(
-                  fontSize: isBold ? 10 : 8,
+                  fontSize: isBold ? 10.5 : 8.5,
                   fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
                   color: isBold ? _brandPrimary : PdfColors.black)),
         ],
@@ -304,17 +336,19 @@ class PdfExportService {
         pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Container(width: 140, height: 1, color: PdfColors.grey400),
+            pw.Container(width: 150, height: 1, color: _borderDark),
             pw.SizedBox(height: 4),
-            pw.Text('Store Keeper / Inward Inspector', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+            pw.Text('Store Keeper / Inward Inspector',
+                style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
           ],
         ),
         pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.end,
           children: [
-            pw.Container(width: 140, height: 1, color: PdfColors.grey400),
+            pw.Container(width: 150, height: 1, color: _borderDark),
             pw.SizedBox(height: 4),
-            pw.Text('Authorized Signatory (Benchmark MMS)', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+            pw.Text('Authorized Signatory (Benchmark MMS)',
+                style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
           ],
         ),
       ],
@@ -322,7 +356,7 @@ class PdfExportService {
   }
 
   /// =========================================================================
-  /// 2. MATERIAL DIRECTORY / WALL CHART
+  /// 2. MATERIAL DIRECTORY / WALL CHART (A4 Portrait)
   /// =========================================================================
   static Future<void> printMaterialDirectory(List<MaterialDirectoryRow> rows, {bool share = false}) async {
     final pdf = pw.Document();
@@ -330,154 +364,241 @@ class PdfExportService {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildReportHeader('Material Directory / Wall Chart'),
+        margin: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+        header: (context) => _buildReportHeader('Material Directory / Wall Chart', subtitle: 'Standard Warehouse Directory'),
         build: (context) => [
           pw.TableHelper.fromTextArray(
-            headers: ['Code', 'Description', 'Category', 'Stock', 'Unit', 'Shelf Location'],
+            headers: ['Code', 'Material Description', 'Category', 'Closing Stock', 'Unit', 'Shelf / Bin'],
             data: rows.map((r) => [
               r.materialCode,
               r.description,
               r.category,
-              QuantityFormatter.format3Decimals(r.currentStock),
-              r.unit,
-              r.shelfLocation,
+              QuantityFormatter.formatClean(r.currentStock),
+              r.unit.toUpperCase(),
+              r.shelfLocation.isNotEmpty ? r.shelfLocation : '-',
             ]).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 10),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9.5),
             headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
             cellStyle: const pw.TextStyle(fontSize: 9),
             cellAlignment: pw.Alignment.centerLeft,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.centerLeft,
+              2: pw.Alignment.centerLeft,
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.center,
+              5: pw.Alignment.center,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6.5),
+          ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: 'Directory Total',
+            extraInfo: 'Scope: All Registered Warehouse Materials',
           ),
         ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • Material Directory'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Material Directory'),
       ),
     );
 
-    await _outputPdf(pdf, 'Material_Directory_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
+    await _outputPdf(pdf, 'Material_Directory_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
   }
 
   /// =========================================================================
-  /// 3. DAILY STOCK LEDGER (A4 Landscape)
+  /// 3. DAILY STOCK REPORT (A4 Portrait)
   /// =========================================================================
   static Future<void> printDailyLedger(List<DailyLedgerRow> rows, DateTime date, {bool share = false}) async {
     final pdf = pw.Document();
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildReportHeader('Daily Stock Ledger — ${QuantityFormatter.formatDate(date)}'),
-        build: (context) => [
-          pw.TableHelper.fromTextArray(
-            headers: ['Code', 'Description', 'Opening', 'Inward (Pur)', 'Transfer Out', 'Return In', 'Dispatched', 'Closing', 'Unit'],
-            data: rows.map((r) => [
-              r.materialCode,
-              r.description,
-              QuantityFormatter.format3Decimals(r.openingStock),
-              QuantityFormatter.format3Decimals(r.purchased),
-              QuantityFormatter.format3Decimals(r.transferOut),
-              QuantityFormatter.format3Decimals(r.returnIn),
-              QuantityFormatter.format3Decimals(r.dispatched),
-              QuantityFormatter.format3Decimals(r.closingStock),
-              r.unit,
-            ]).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
-            headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
-            cellAlignment: pw.Alignment.centerLeft,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          ),
-        ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • Daily Stock Ledger'),
-      ),
-    );
-
-    await _outputPdf(pdf, 'Daily_Stock_Ledger_${QuantityFormatter.formatDate(date).replaceAll('/', '-')}.pdf', share: share);
-  }
-
-  /// =========================================================================
-  /// 4. MATERIAL UTILIZATION REPORT (MUR) (A4 Landscape)
-  /// =========================================================================
-  static Future<void> printMurReport(List<MurReportRow> rows, DateTime start, DateTime end, {bool share = false}) async {
-    final pdf = pw.Document();
-
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildReportHeader('Material Utilization Report (MUR) — ${QuantityFormatter.formatDate(start)} to ${QuantityFormatter.formatDate(end)}'),
-        build: (context) => [
-          pw.TableHelper.fromTextArray(
-            headers: ['Code', 'Description', 'Category', 'Opening', 'Purchased', 'Used', 'Closing', 'Unit', 'Util %'],
-            data: rows.map((r) => [
-              r.materialCode,
-              r.description,
-              r.category,
-              QuantityFormatter.format3Decimals(r.opening),
-              QuantityFormatter.format3Decimals(r.purchased),
-              QuantityFormatter.format3Decimals(r.used),
-              QuantityFormatter.format3Decimals(r.closing),
-              r.unit,
-              '${r.utilizationPercent.toStringAsFixed(1)}%',
-            ]).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
-            headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
-            cellAlignment: pw.Alignment.centerLeft,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          ),
-        ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • MUR Report'),
-      ),
-    );
-
-    await _outputPdf(pdf, 'MUR_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
-  }
-
-  /// =========================================================================
-  /// 5. DEPARTMENT CONSUMPTION REPORT
-  /// =========================================================================
-  static Future<void> printDepartmentConsumption(List<DepartmentConsumptionRow> rows, DateTime start, DateTime end, String dept, {bool share = false}) async {
-    final pdf = pw.Document();
+    final dateStr = QuantityFormatter.formatDate(date);
 
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildReportHeader('Department Consumption ($dept) — ${QuantityFormatter.formatDate(start)} to ${QuantityFormatter.formatDate(end)}'),
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        header: (context) => _buildReportHeader('Daily Stock Report', subtitle: 'Transaction Date: $dateStr'),
         build: (context) => [
           pw.TableHelper.fromTextArray(
-            headers: ['Department', 'Code', 'Description', 'Outward', 'Returned', 'Net Consumed', 'Unit'],
+            headers: ['Code', 'Material Description', 'Opening', 'Inward', 'Outward', 'Return', 'Closing', 'Unit'],
+            data: rows.map((r) => [
+              r.materialCode,
+              r.description,
+              QuantityFormatter.formatClean(r.openingStock),
+              QuantityFormatter.formatClean(r.purchased),
+              QuantityFormatter.formatClean(r.transferOut),
+              QuantityFormatter.formatClean(r.returnIn),
+              QuantityFormatter.formatClean(r.closingStock),
+              r.unit.toUpperCase(),
+            ]).toList(),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
+            headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 8.5),
+            cellAlignment: pw.Alignment.centerLeft,
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.centerLeft,
+              2: pw.Alignment.centerRight,
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.centerRight,
+              5: pw.Alignment.centerRight,
+              6: pw.Alignment.centerRight,
+              7: pw.Alignment.center,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+          ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: 'Daily Summary ($dateStr)',
+            extraInfo: 'Includes Inward Purchases, Department Transfers, and Verified Returns',
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
+        ],
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Daily Stock Report'),
+      ),
+    );
+
+    await _outputPdf(pdf, 'Daily_Stock_Report_${dateStr.replaceAll('/', '-')}.pdf', share: share, format: PdfPageFormat.a4);
+  }
+
+  /// =========================================================================
+  /// 4. MATERIAL UTILIZATION REPORT (MUR) (A4 Portrait)
+  /// =========================================================================
+  static Future<void> printMurReport(List<MurReportRow> rows, DateTime start, DateTime end, {bool share = false}) async {
+    final pdf = pw.Document();
+
+    final rangeStr = '${QuantityFormatter.formatDate(start)} to ${QuantityFormatter.formatDate(end)}';
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        header: (context) => _buildReportHeader('Material Utilization Report (MUR)', subtitle: 'Period: $rangeStr'),
+        build: (context) => [
+          pw.TableHelper.fromTextArray(
+            headers: ['Code', 'Material Description', 'Category', 'Opening', 'Inward', 'Used', 'Closing', 'Unit', 'Util %'],
+            data: rows.map((r) => [
+              r.materialCode,
+              r.description,
+              r.category,
+              QuantityFormatter.formatClean(r.opening),
+              QuantityFormatter.formatClean(r.purchased),
+              QuantityFormatter.formatClean(r.used),
+              QuantityFormatter.formatClean(r.closing),
+              r.unit.toUpperCase(),
+              '${r.utilizationPercent.toStringAsFixed(1)}%',
+            ]).toList(),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8.5),
+            headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 8.5),
+            cellAlignment: pw.Alignment.centerLeft,
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.centerLeft,
+              2: pw.Alignment.centerLeft,
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.centerRight,
+              5: pw.Alignment.centerRight,
+              6: pw.Alignment.centerRight,
+              7: pw.Alignment.center,
+              8: pw.Alignment.centerRight,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 5.5),
+          ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: 'Utilization Summary',
+            extraInfo: 'Evaluation Period: $rangeStr',
+          ),
+        ],
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | MUR Report'),
+      ),
+    );
+
+    await _outputPdf(pdf, 'MUR_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
+  }
+
+  /// =========================================================================
+  /// 5. DEPARTMENT CONSUMPTION REPORT (A4 Portrait)
+  /// =========================================================================
+  static Future<void> printDepartmentConsumption(List<DepartmentConsumptionRow> rows, DateTime start, DateTime end, String dept, {bool share = false}) async {
+    final pdf = pw.Document();
+
+    final rangeStr = '${QuantityFormatter.formatDate(start)} to ${QuantityFormatter.formatDate(end)}';
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+        header: (context) => _buildReportHeader('Department Consumption Report', subtitle: 'Department: $dept | Period: $rangeStr'),
+        build: (context) => [
+          pw.TableHelper.fromTextArray(
+            headers: ['Dept', 'Code', 'Material Description', 'Outward', 'Returned', 'Net Consumed', 'Unit'],
             data: rows.map((r) => [
               r.department,
               r.materialCode,
               r.description,
-              QuantityFormatter.format3Decimals(r.totalOutward),
-              QuantityFormatter.format3Decimals(r.totalReturn),
-              QuantityFormatter.format3Decimals(r.netConsumed),
-              r.unit,
+              QuantityFormatter.formatClean(r.totalOutward),
+              QuantityFormatter.formatClean(r.totalReturn),
+              QuantityFormatter.formatClean(r.netConsumed),
+              r.unit.toUpperCase(),
             ]).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9.5),
             headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 9),
             cellAlignment: pw.Alignment.centerLeft,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.center,
+              2: pw.Alignment.centerLeft,
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.centerRight,
+              5: pw.Alignment.centerRight,
+              6: pw.Alignment.center,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6.5),
           ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: '$dept Department Consumption',
+            extraInfo: 'Period: $rangeStr',
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • Department Consumption'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Department Consumption'),
       ),
     );
 
-    await _outputPdf(pdf, 'Department_Consumption_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
+    await _outputPdf(pdf, 'Department_Consumption_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
   }
 
   /// =========================================================================
-  /// LIVE MATERIAL STOCK REPORT (A4 Landscape - Category-filtered & All)
+  /// 6. LIVE MATERIAL STOCK REPORT (A4 Portrait - Full Page Fill)
   /// =========================================================================
   static Future<void> printLiveMaterialReport(
     List<MaterialModel> materials, {
@@ -511,25 +632,32 @@ class PdfExportService {
       filterTags.add('Period: ${QuantityFormatter.formatDate(fromDate)} to ${QuantityFormatter.formatDate(toDate)}');
     }
 
-    final subtitle = filterTags.join('  •  ');
+    final subtitle = filterTags.join('  |  ');
+
+    final bool isSpecificCategory = category != null && category.isNotEmpty && category.toUpperCase() != 'ALL';
 
     final headers = [
       'Code',
       'Material Description',
-      'Category',
+      if (!isSpecificCategory) 'Category',
       'Unit',
       'Opening',
-      'Inward (+)',
-      'Transfer (-)',
-      'Return (+)',
+      'Inward',
+      'Transfer',
+      'Return',
       'Closing Stock',
       'Reorder',
     ];
 
+    double totalClosingSum = 0.0;
+    for (final m in materials) {
+      totalClosingSum += m.closingStock;
+    }
+
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
         header: (context) => _buildReportHeader('Live Material Stock Report', subtitle: subtitle),
         build: (context) => [
           pw.TableHelper.fromTextArray(
@@ -538,55 +666,49 @@ class PdfExportService {
               return [
                 m.materialCode,
                 m.description.isNotEmpty ? m.description : '-',
-                m.category,
-                m.unit,
+                if (!isSpecificCategory) m.category,
+                m.unit.toUpperCase(),
                 QuantityFormatter.formatClean(m.openingStock),
                 QuantityFormatter.formatClean(m.purchased),
                 QuantityFormatter.formatClean(m.transferOut),
                 QuantityFormatter.formatClean(m.returnIn),
                 QuantityFormatter.formatClean(m.closingStock),
-                m.reorderLevel > 0 ? QuantityFormatter.formatClean(m.reorderLevel) : '—',
+                m.reorderLevel > 0 ? QuantityFormatter.formatClean(m.reorderLevel) : '-',
               ];
             }).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8.5),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8.8),
             headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 8.5),
             cellAlignment: pw.Alignment.centerLeft,
             cellAlignments: {
               0: pw.Alignment.center,
               1: pw.Alignment.centerLeft,
-              2: pw.Alignment.centerLeft,
-              3: pw.Alignment.center,
-              4: pw.Alignment.centerRight,
-              5: pw.Alignment.centerRight,
-              6: pw.Alignment.centerRight,
-              7: pw.Alignment.centerRight,
-              8: pw.Alignment.centerRight,
-              9: pw.Alignment.centerRight,
+              if (!isSpecificCategory) 2: pw.Alignment.centerLeft,
+              isSpecificCategory ? 2 : 3: pw.Alignment.center,
+              isSpecificCategory ? 3 : 4: pw.Alignment.centerRight,
+              isSpecificCategory ? 4 : 5: pw.Alignment.centerRight,
+              isSpecificCategory ? 5 : 6: pw.Alignment.centerRight,
+              isSpecificCategory ? 6 : 7: pw.Alignment.centerRight,
+              isSpecificCategory ? 7 : 8: pw.Alignment.centerRight,
+              isSpecificCategory ? 8 : 9: pw.Alignment.centerRight,
             },
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3.5),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 6.0),
           ),
-          pw.SizedBox(height: 10),
-          pw.Container(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: pw.BoxDecoration(
-              color: PdfColors.grey100,
-              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-              border: pw.Border.all(color: _borderGrey, width: 0.5),
-            ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text('Total Items: ${materials.length}',
-                    style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
-                pw.Text('Report Scope: $categoryLabel',
-                    style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
-              ],
-            ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: materials.length,
+            title: 'Stock Position Summary ($categoryLabel)',
+            extraInfo: 'Total Closing Stock Sum: ${QuantityFormatter.formatClean(totalClosingSum)} across ${materials.length} item(s)',
           ),
+          pw.SizedBox(height: 18),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildCleanFooter(context, 'Benchmark MMS • Live Material Stock Report'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Live Material Stock Report'),
       ),
     );
 
@@ -594,11 +716,11 @@ class PdfExportService {
         ? category.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')
         : 'All_Categories';
     final filename = 'Live_Material_Stock_${cleanCat}_${DateTime.now().millisecondsSinceEpoch}.pdf';
-    await _outputPdf(pdf, filename, share: share);
+    await _outputPdf(pdf, filename, share: share, format: PdfPageFormat.a4);
   }
 
   /// =========================================================================
-  /// 6. REORDER LEVEL REPORT
+  /// 7. REORDER LEVEL ALERT REPORT (A4 Portrait)
   /// =========================================================================
   static Future<void> printReorderReport(List<MaterialModel> rows, {bool share = false}) async {
     final pdf = pw.Document();
@@ -606,40 +728,61 @@ class PdfExportService {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildReportHeader('Reorder Level Alert Report'),
+        margin: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+        header: (context) => _buildReportHeader('Reorder Level Alert Report', subtitle: 'Action Required: Materials Below Minimum Stock Level'),
         build: (context) => [
           pw.TableHelper.fromTextArray(
-            headers: ['Code', 'Description', 'Category', 'Current Stock', 'Reorder Level', 'Deficit', 'Unit'],
+            headers: ['Code', 'Material Description', 'Category', 'Stock', 'Reorder Lvl', 'Deficit', 'Unit'],
             data: rows.map((r) {
               final deficit = (r.reorderLevel - r.quantity).clamp(0.0, double.infinity);
               return [
                 r.materialCode,
                 r.description,
                 r.category,
-                QuantityFormatter.format3Decimals(r.quantity),
-                QuantityFormatter.format3Decimals(r.reorderLevel),
-                QuantityFormatter.format3Decimals(deficit),
-                r.unit,
+                QuantityFormatter.formatClean(r.quantity),
+                QuantityFormatter.formatClean(r.reorderLevel),
+                QuantityFormatter.formatClean(deficit),
+                r.unit.toUpperCase(),
               ];
             }).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
-            headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF59E0B)),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9.5),
+            headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFD97706)),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 9),
             cellAlignment: pw.Alignment.centerLeft,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.centerLeft,
+              2: pw.Alignment.centerLeft,
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.centerRight,
+              5: pw.Alignment.centerRight,
+              6: pw.Alignment.center,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6.5),
           ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: 'Reorder Level Deficit Alert',
+            extraInfo: 'Urgent procurement required for ${rows.length} material(s) at or below safety stock threshold.',
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • Reorder Alert Report'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Reorder Alert Report'),
       ),
     );
 
-    await _outputPdf(pdf, 'Reorder_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
+    await _outputPdf(pdf, 'Reorder_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
   }
 
   /// =========================================================================
-  /// 7. STORAGE REGISTER REPORT (A4 Landscape - Current Stock / All History)
+  /// 8. STORAGE REGISTER REPORT (A4 Portrait)
   /// =========================================================================
   static Future<void> printStorageReport(
     List<BatchModel> rows, {
@@ -648,70 +791,80 @@ class PdfExportService {
     String? dateFilter,
     bool share = false,
   }) async {
-    // Current Storage Print: ONLY batches with available_quantity > 0 appear
     final List<BatchModel> toPrint = isAllHistory
         ? rows
         : rows.where((b) => b.availableQuantity > 0.0001).toList();
 
     final pdf = pw.Document();
 
-    final title = isAllHistory ? 'Storage History' : 'Storage Register';
+    final title = isAllHistory ? 'Storage History Register' : 'Active Storage Register';
 
     final headerSubtitle = (dateFilter != null && dateFilter.isNotEmpty)
         ? (subtitle != null ? '$subtitle | Date Filter: $dateFilter' : 'Date Filter: $dateFilter')
         : subtitle;
 
-    final headers = ['Date', 'Time', 'Batch No', 'Description', 'Department', 'Stock In', 'Availability'];
+    final headers = ['Date', 'Batch No', 'Material Description', 'Department', 'Stock In', 'Available', 'Unit'];
 
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildCleanReportHeader(title, subtitle: headerSubtitle),
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        header: (context) => _buildReportHeader(title, subtitle: headerSubtitle),
         build: (context) => [
           pw.TableHelper.fromTextArray(
             headers: headers,
             data: toPrint.map((b) {
               final d = AppDateFormatter.format(b.effectiveDate);
-              final t = AppDateFormatter.formatTime(b.effectiveDateTime);
               final desc = b.description.isNotEmpty ? b.description : b.materialCode;
               final dept = b.department.isNotEmpty ? b.department : 'Finished Goods';
-              final inQty = QuantityFormatter.formatDualUnit(b.receivedQuantity, b.uom);
-              final avail = QuantityFormatter.formatDualUnit(b.availableQuantity, b.uom);
+              final inQty = QuantityFormatter.formatClean(b.receivedQuantity);
+              final avail = QuantityFormatter.formatClean(b.availableQuantity);
 
               return [
                 d,
-                t,
                 b.batchNo,
                 desc,
                 dept,
                 inQty,
                 avail,
+                b.uom.toUpperCase(),
               ];
             }).toList(),
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
             headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
             cellStyle: const pw.TextStyle(fontSize: 8.5),
             cellAlignment: pw.Alignment.centerLeft,
             cellAlignments: {
               0: pw.Alignment.center,
               1: pw.Alignment.center,
-              2: pw.Alignment.center,
+              2: pw.Alignment.centerLeft,
               3: pw.Alignment.centerLeft,
-              4: pw.Alignment.centerLeft,
+              4: pw.Alignment.centerRight,
               5: pw.Alignment.centerRight,
-              6: pw.Alignment.centerRight,
+              6: pw.Alignment.center,
             },
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6),
           ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: toPrint.length,
+            title: title,
+            extraInfo: 'Active batch lots held in finished goods & department storage.',
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildCleanFooter(context, title),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | $title'),
       ),
     );
 
     final prefix = isAllHistory ? 'Storage_History' : 'Storage_Register';
-    await _outputPdf(pdf, '${prefix}_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
+    await _outputPdf(pdf, '${prefix}_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
   }
 
   static Future<void> printStorageBatches(
@@ -724,7 +877,7 @@ class PdfExportService {
       printStorageReport(rows, isAllHistory: isAllHistory, subtitle: subtitle, dateFilter: dateFilter, share: share);
 
   /// =========================================================================
-  /// 8. OUT OF STOCK REPORT
+  /// 9. OUT OF STOCK REPORT (A4 Portrait)
   /// =========================================================================
   static Future<void> printOutOfStockReport(List<MaterialModel> rows, {bool share = false}) async {
     final pdf = pw.Document();
@@ -732,37 +885,58 @@ class PdfExportService {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildReportHeader('Out of Stock Materials Report'),
+        margin: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+        header: (context) => _buildReportHeader('Out of Stock Materials Report', subtitle: 'Critical: Zero Balance Warehouse Inventory'),
         build: (context) => [
           pw.TableHelper.fromTextArray(
-            headers: ['Code', 'Description', 'Category', 'Stock', 'Unit', 'Reorder Level', 'Lot No'],
+            headers: ['Code', 'Material Description', 'Category', 'Current Stock', 'Unit', 'Reorder Level', 'Lot No'],
             data: rows.map((r) => [
               r.materialCode,
               r.description,
               r.category,
               '0.000',
-              r.unit,
-              QuantityFormatter.format3Decimals(r.reorderLevel),
+              r.unit.toUpperCase(),
+              QuantityFormatter.formatClean(r.reorderLevel),
               r.lotNo.isNotEmpty ? r.lotNo : '-',
             ]).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
-            headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFEF4444)),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9.5),
+            headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFDC2626)),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 9),
             cellAlignment: pw.Alignment.centerLeft,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.centerLeft,
+              2: pw.Alignment.centerLeft,
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.center,
+              5: pw.Alignment.centerRight,
+              6: pw.Alignment.center,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6.5),
           ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: 'Critical Out-of-Stock Alert',
+            extraInfo: 'Immediate indent / purchase order required for ${rows.length} exhausted item(s).',
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • Out of Stock Report'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Out of Stock Report'),
       ),
     );
 
-    await _outputPdf(pdf, 'Out_Of_Stock_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
+    await _outputPdf(pdf, 'Out_Of_Stock_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
   }
 
   /// =========================================================================
-  /// 9. EXPIRING ITEMS REPORT
+  /// 10. EXPIRING ITEMS REPORT (A4 Portrait)
   /// =========================================================================
   static Future<void> printExpiringReport(List<MaterialModel> rows, {bool share = false}) async {
     final pdf = pw.Document();
@@ -770,11 +944,11 @@ class PdfExportService {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildReportHeader('Shelf-Life Expiry Alert Report (<= 30 Days)'),
+        margin: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+        header: (context) => _buildReportHeader('Shelf-Life Expiry Alert Report', subtitle: 'Materials Expiring Within 30 Days or Already Expired'),
         build: (context) => [
           pw.TableHelper.fromTextArray(
-            headers: ['Code', 'Description', 'Lot No', 'Current Stock', 'Unit', 'Expiry Date', 'Status'],
+            headers: ['Code', 'Material Description', 'Lot No', 'Stock', 'Unit', 'Expiry Date', 'Status'],
             data: rows.map((r) {
               final daysLeft = r.expiryDate?.difference(DateTime.now()).inDays;
               final status = daysLeft == null
@@ -786,116 +960,179 @@ class PdfExportService {
                 r.materialCode,
                 r.description,
                 r.lotNo.isNotEmpty ? r.lotNo : '-',
-                QuantityFormatter.format3Decimals(r.quantity),
-                r.unit,
+                QuantityFormatter.formatClean(r.quantity),
+                r.unit.toUpperCase(),
                 r.expiryDate != null ? QuantityFormatter.formatDate(r.expiryDate!) : '-',
                 status,
               ];
             }).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
-            headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF97316)),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9.5),
+            headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFEA580C)),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 9),
             cellAlignment: pw.Alignment.centerLeft,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.centerLeft,
+              2: pw.Alignment.center,
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.center,
+              5: pw.Alignment.center,
+              6: pw.Alignment.center,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6.5),
           ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: 'Shelf-Life Expiry Register',
+            extraInfo: 'Strict FIFO priority consumption required for ${rows.length} identified lots.',
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • Expiry Report'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Expiry Report'),
       ),
     );
 
-    await _outputPdf(pdf, 'Expiring_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
+    await _outputPdf(pdf, 'Expiring_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
   }
 
   /// =========================================================================
-  /// 10. INVOICES REGISTER REPORT (A4 Landscape)
+  /// 11. INVOICES REGISTER REPORT (A4 Portrait)
   /// =========================================================================
   static Future<void> printInvoicesReport(List<InvoiceModel> rows, {bool share = false}) async {
     final pdf = pw.Document();
 
+    double totalInwardSum = 0.0;
+    double totalGstSum = 0.0;
+    for (final inv in rows) {
+      totalInwardSum += inv.finalTotal;
+      totalGstSum += inv.totalGst + inv.totalIgst;
+    }
+
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildReportHeader('Purchase Invoices Register'),
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        header: (context) => _buildReportHeader('Purchase Invoices Register', subtitle: 'Inward Tax Invoices & Vendor Billings'),
         build: (context) => [
           pw.TableHelper.fromTextArray(
-            headers: ['Date', 'Invoice No', 'Vendor', 'Items', 'Subtotal (INR)', 'GST (INR)', 'Grand Total (INR)', 'Status'],
+            headers: ['Date', 'Invoice No', 'Vendor', 'Items', 'Subtotal', 'GST', 'Total (INR)', 'Status'],
             data: rows.map((inv) => [
               QuantityFormatter.formatDate(inv.date),
               inv.invoiceNo,
               inv.vendor,
               inv.items.isNotEmpty ? '${inv.items.length}' : '${inv.noOfItems}',
               inv.totalExclTax.toStringAsFixed(2),
-              inv.totalGst.toStringAsFixed(2),
+              (inv.totalGst + inv.totalIgst).toStringAsFixed(2),
               inv.finalTotal.toStringAsFixed(2),
-              inv.paymentStatus,
+              inv.paymentStatus.toUpperCase(),
             ]).toList(),
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
             headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 8.5),
             cellAlignment: pw.Alignment.centerLeft,
             cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.center,
+              2: pw.Alignment.centerLeft,
               3: pw.Alignment.center,
               4: pw.Alignment.centerRight,
               5: pw.Alignment.centerRight,
               6: pw.Alignment.centerRight,
               7: pw.Alignment.center,
             },
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 6.0),
           ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: 'Invoices Register Summary',
+            extraInfo: 'Total Inward Purchases: INR ${totalInwardSum.toStringAsFixed(2)} | Total GST: INR ${totalGstSum.toStringAsFixed(2)}',
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • Invoices Register'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Invoices Register'),
       ),
     );
 
-    await _outputPdf(pdf, 'Invoices_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
+    await _outputPdf(pdf, 'Invoices_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
   }
 
   /// =========================================================================
-  /// 11. TRANSFERS REGISTER REPORT (A4 Landscape)
+  /// 12. TRANSFERS REGISTER REPORT (A4 Portrait)
   /// =========================================================================
   static Future<void> printTransfersReport(List<TransferModel> rows, {bool share = false}) async {
     final pdf = pw.Document();
 
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildReportHeader('Internal Transfers & Returns Register'),
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        header: (context) => _buildReportHeader('Internal Transfers & Returns Register', subtitle: 'Central Warehouse to Department Stock Movement'),
         build: (context) => [
           pw.TableHelper.fromTextArray(
-            headers: ['Date', 'Code', 'Description', 'Lot No', 'Outward', 'Returned', 'Net Change', 'Balance', 'Dept', 'Person'],
+            headers: ['Date', 'Code', 'Material Description', 'Lot No', 'Outward', 'Returned', 'Balance', 'Dept'],
             data: rows.map((t) => [
               QuantityFormatter.formatDate(t.date),
               t.code,
               t.description,
               t.lotNo.isNotEmpty ? t.lotNo : '-',
-              QuantityFormatter.format3Decimals(t.outward),
-              QuantityFormatter.format3Decimals(t.returnUnits),
-              QuantityFormatter.format3Decimals(t.netChange),
-              QuantityFormatter.format3Decimals(t.availability),
-              t.department,
-              t.person,
+              QuantityFormatter.formatClean(t.outward),
+              QuantityFormatter.formatClean(t.returnUnits),
+              QuantityFormatter.formatClean(t.availability),
+              t.department.toUpperCase(),
             ]).toList(),
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
             headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 8.5),
             cellAlignment: pw.Alignment.centerLeft,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.center,
+              2: pw.Alignment.centerLeft,
+              3: pw.Alignment.center,
+              4: pw.Alignment.centerRight,
+              5: pw.Alignment.centerRight,
+              6: pw.Alignment.centerRight,
+              7: pw.Alignment.center,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6.0),
           ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: 'Internal Transfers Movement',
+            extraInfo: 'Includes Admin outward issues, inter-department transfers, and returns.',
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildFooter(context, 'Benchmark MMS • Transfers Register'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Transfers Register'),
       ),
     );
 
-    await _outputPdf(pdf, 'Transfers_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
+    await _outputPdf(pdf, 'Transfers_Report_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
   }
 
   /// =========================================================================
-  /// 12. DISPATCHES REGISTER REPORT (A4 Landscape)
+  /// 13. DISPATCHES REGISTER REPORT (A4 Portrait)
   /// =========================================================================
   static Future<void> printDispatchesReport(
     List<DispatchModel> rows, {
@@ -906,21 +1143,20 @@ class PdfExportService {
 
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.all(24),
-        header: (context) => _buildCleanReportHeader('Dispatch Register', subtitle: subtitle),
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        header: (context) => _buildReportHeader('Finished Goods Dispatch Register', subtitle: subtitle ?? 'Gate Pass & Outward Delivery Log'),
         build: (context) => [
           pw.TableHelper.fromTextArray(
             headers: [
               'Date',
               'Time',
-              'Batch No',
-              'Description',
-              'Stock Out',
-              'Units',
-              'Location',
-              'Department',
-              'Return Qty',
+              'Batch / Alloc',
+              'Product Description',
+              'Qty Out',
+              'Unit',
+              'Destination',
+              'Dept',
             ],
             data: rows.map((d) {
               final batches = d.allocations.map((a) => '${a.batchNo} (${QuantityFormatter.formatClean(a.quantity)})').join(', ');
@@ -930,104 +1166,84 @@ class PdfExportService {
                 batches.isNotEmpty ? batches : '-',
                 d.displayName,
                 QuantityFormatter.formatClean(d.quantity),
-                d.units,
-                d.location.isNotEmpty ? d.location : '-',
+                d.units.toUpperCase(),
+                d.location.isNotEmpty ? d.location : 'Standard Delivery',
                 d.department.isNotEmpty ? d.department : 'Dispatch',
-                d.returnQuantity > 0 ? QuantityFormatter.formatClean(d.returnQuantity) : '-',
               ];
             }).toList(),
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
             headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
             cellStyle: const pw.TextStyle(fontSize: 8.5),
             cellAlignment: pw.Alignment.centerLeft,
             cellAlignments: {
               0: pw.Alignment.center,
               1: pw.Alignment.center,
-              2: pw.Alignment.centerLeft,
+              2: pw.Alignment.center,
               3: pw.Alignment.centerLeft,
               4: pw.Alignment.centerRight,
               5: pw.Alignment.center,
               6: pw.Alignment.centerLeft,
-              7: pw.Alignment.centerLeft,
-              8: pw.Alignment.centerRight,
+              7: pw.Alignment.center,
             },
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6.0),
           ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: rows.length,
+            title: 'Finished Goods Dispatch Register',
+            extraInfo: 'Verified gate pass and outward delivery records.',
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildCleanFooter(context, 'Dispatch Register'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Dispatch Register'),
       ),
     );
 
-    await _outputPdf(pdf, 'Dispatch_Register_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share);
-  }
-
-  static pw.Widget _buildCleanReportHeader(String title, {String? subtitle}) {
-    return pw.Container(
-      margin: const pw.EdgeInsets.only(bottom: 12),
-      decoration: const pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: _brandPrimary, width: 1.5)),
-      ),
-      padding: const pw.EdgeInsets.only(bottom: 6),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
-        children: [
-          pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
-              if (subtitle != null && subtitle.isNotEmpty) ...[
-                pw.SizedBox(height: 2),
-                pw.Text(subtitle, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
-              ],
-            ],
-          ),
-          pw.Text('Generated: ${AppDateFormatter.formatWithTime(DateTime.now())}',
-              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
-        ],
-      ),
-    );
+    await _outputPdf(pdf, 'Dispatch_Register_${DateTime.now().millisecondsSinceEpoch}.pdf', share: share, format: PdfPageFormat.a4);
   }
 
   /// =========================================================================
-  /// TEA MATERIAL RECEIVED LIVE STOCK LEDGER PDF (A4 Landscape)
+  /// 14. TEA MATERIAL RECEIVED LIVE STOCK LEDGER (A4 Portrait)
   /// =========================================================================
   static Future<void> printTeaMaterialReceivedLedger(List<TeaMaterialReceivedModel> items, {bool share = false}) async {
     final pdf = pw.Document();
 
-    final tableData = <List<String>>[
-      ['Code', 'Description', 'Category', 'Unit', 'Received', 'Consumed', 'Returned', 'Available', 'Status', 'Latest Tx'],
-      ...items.map((it) => [
-        it.materialCode,
-        it.description,
-        it.category,
-        it.unit,
-        QuantityFormatter.formatClean(it.totalReceived),
-        QuantityFormatter.formatClean(it.totalConsumed),
-        QuantityFormatter.formatClean(it.totalReturned),
-        QuantityFormatter.formatClean(it.currentBalance),
-        it.stockStatus.replaceAll('_', ' '),
-        it.latestTransactionAt != null ? AppDateFormatter.format(it.latestTransactionAt) : '-',
-      ]),
-    ];
-
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        header: (context) => _buildReportHeader('TEA DEPARTMENT • LIVE STOCK LEDGER', subtitle: 'Material Received, Consumption & Confirmed Returns'),
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        header: (context) => _buildReportHeader('TEA DEPARTMENT LIVE STOCK LEDGER', subtitle: 'Material Received, Consumption & Confirmed Returns'),
         build: (context) => [
           pw.TableHelper.fromTextArray(
-            headers: tableData[0],
-            data: tableData.sublist(1),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8.5),
+            headers: ['Code', 'Tea Material', 'Vendor', 'Unit', 'Received', 'Consumed', 'Returned', 'Available', 'Status'],
+            data: items.map((it) => [
+              it.materialCode,
+              it.description,
+              it.vendorName.isNotEmpty ? it.vendorName : 'N/A',
+              it.unit.toUpperCase(),
+              QuantityFormatter.formatClean(it.totalReceived),
+              QuantityFormatter.formatClean(it.totalConsumed),
+              QuantityFormatter.formatClean(it.totalReturned),
+              QuantityFormatter.formatClean(it.currentBalance),
+              it.stockStatus.replaceAll('_', ' ').toUpperCase(),
+            ]).toList(),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8.8),
             headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
-            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.5))),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 8.5),
             cellAlignment: pw.Alignment.centerLeft,
             cellAlignments: {
-              0: pw.Alignment.centerLeft,
+              0: pw.Alignment.center,
               1: pw.Alignment.centerLeft,
               2: pw.Alignment.centerLeft,
               3: pw.Alignment.center,
@@ -1036,78 +1252,267 @@ class PdfExportService {
               6: pw.Alignment.centerRight,
               7: pw.Alignment.centerRight,
               8: pw.Alignment.center,
-              9: pw.Alignment.center,
             },
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3.5),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 6.0),
           ),
-          pw.SizedBox(height: 10),
-          pw.Container(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: pw.BoxDecoration(
-              color: PdfColors.grey100,
-              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-              border: pw.Border.all(color: _borderGrey, width: 0.5),
-            ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text('Total Materials: ${items.length}',
-                    style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
-                pw.Text('Report Date: ${AppDateFormatter.formatWithTime(DateTime.now())}',
-                    style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
-              ],
-            ),
+          pw.SizedBox(height: 12),
+          _buildSummaryCard(
+            totalCount: items.length,
+            title: 'Tea Department Live Balance',
+            extraInfo: 'Material Received from Admin minus Confirmed Consumptions and Returns.',
           ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
         ],
-        footer: (context) => _buildCleanFooter(context, 'Benchmark MMS • Tea Department Stock Ledger'),
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Tea Department Stock Ledger'),
       ),
     );
 
     final filename = 'Tea_Material_Received_Ledger_${DateTime.now().millisecondsSinceEpoch}.pdf';
-    await _outputPdf(pdf, filename, share: share);
+    await _outputPdf(pdf, filename, share: share, format: PdfPageFormat.a4);
   }
 
-  static pw.Widget _buildCleanFooter(pw.Context context, String label) {
-    return pw.Container(
-      margin: const pw.EdgeInsets.only(top: 10),
-      decoration: const pw.BoxDecoration(
-        border: pw.Border(top: pw.BorderSide(color: _borderGrey, width: 0.5)),
+  /// =========================================================================
+  /// 15. TEA PRODUCTION & YIELD RECONCILIATION REPORT (A4 Landscape)
+  /// =========================================================================
+  static Future<void> printTeaProductionYieldReport(
+    List<TeaProductionYieldModel> rows, {
+    DateTime? fromDate,
+    DateTime? toDate,
+    String? lotFilter,
+    bool share = false,
+  }) async {
+    final pdf = pw.Document();
+
+    String subtitle = 'Authoritative Day-of-Year Lot FIFO Consumption vs Storage Finished Batches';
+    if (lotFilter != null && lotFilter.trim().isNotEmpty) {
+      subtitle += ' | Lot: $lotFilter';
+    }
+    if (fromDate != null && toDate != null) {
+      subtitle += ' | Period: ${AppDateFormatter.format(fromDate)} to ${AppDateFormatter.format(toDate)}';
+    }
+
+    double totalInput = 0;
+    double totalPackets = 0;
+    double totalOutput = 0;
+    for (final r in rows) {
+      totalInput += r.totalInputKg;
+      totalPackets += r.totalOutputPackets;
+      totalOutput += r.totalOutputKg;
+    }
+    final totalLoss = totalInput - totalOutput;
+    final avgYield = totalInput > 0 ? (totalOutput / totalInput) * 100 : 0.0;
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        header: (context) => _buildReportHeader('TEA PRODUCTION & YIELD RECONCILIATION REPORT', subtitle: subtitle),
+        build: (context) => [
+          // KPI Summary Row at top
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            margin: const pw.EdgeInsets.only(bottom: 12),
+            decoration: pw.BoxDecoration(
+              color: _tableZebraBg,
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+              border: pw.Border.all(color: _borderGrey, width: 0.8),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+              children: [
+                _buildKpiPdfCell('TOTAL LOTS', '${rows.length} Lots'),
+                _buildKpiPdfCell('RAW CONSUMED', '${QuantityFormatter.formatClean(totalInput)} KG'),
+                _buildKpiPdfCell('PACKETS PRODUCED', '${QuantityFormatter.formatClean(totalPackets)} PKT'),
+                _buildKpiPdfCell('FINISHED OUTPUT', '${QuantityFormatter.formatClean(totalOutput)} KG'),
+                _buildKpiPdfCell('NET PROCESS LOSS', '${QuantityFormatter.formatClean(totalLoss)} KG'),
+                _buildKpiPdfCell('OVERALL YIELD', '${avgYield.toStringAsFixed(1)}%'),
+              ],
+            ),
+          ),
+
+          // Authoritative Data Table
+          pw.TableHelper.fromTextArray(
+            headers: [
+              'Lot No',
+              'Date / Shift',
+              'Raw Material Consumed (Input)',
+              'Input (KG)',
+              'Finished Packets (Storage Output)',
+              'Packets',
+              'Output (KG)',
+              'Loss (KG)',
+              'Yield %',
+              'Status',
+            ],
+            data: rows.map((r) {
+              final rawDesc = r.consumedItems.isEmpty
+                  ? 'No raw consumption'
+                  : r.consumedItems.map((c) => '${c.materialCode}: ${QuantityFormatter.formatClean(c.consumedQty)} ${c.unit}').join(', ');
+              final batchDesc = r.storageBatches.isEmpty
+                  ? 'Pending Storage Batch'
+                  : r.storageBatches.map((b) => '${b.description} (${QuantityFormatter.formatClean(b.receivedQuantity)} ${b.uom})').join(', ');
+
+              return [
+                'Lot ${r.lotNo}',
+                '${r.productionDate != null ? AppDateFormatter.format(r.productionDate!) : "-"}\n${r.shifts.join(", ")}',
+                rawDesc,
+                QuantityFormatter.formatClean(r.totalInputKg),
+                batchDesc,
+                QuantityFormatter.formatClean(r.totalOutputPackets),
+                QuantityFormatter.formatClean(r.totalOutputKg),
+                QuantityFormatter.formatClean(r.varianceKg),
+                '${r.yieldPercentage.toStringAsFixed(1)}%',
+                r.displayStatus,
+              ];
+            }).toList(),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8.5),
+            headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 8),
+            cellAlignment: pw.Alignment.centerLeft,
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.centerLeft,
+              2: pw.Alignment.centerLeft,
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.centerLeft,
+              5: pw.Alignment.centerRight,
+              6: pw.Alignment.centerRight,
+              7: pw.Alignment.centerRight,
+              8: pw.Alignment.center,
+              9: pw.Alignment.center,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5.5),
+          ),
+          pw.SizedBox(height: 12),
+
+          // Total Summary Row
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.grey200,
+              border: pw.Border.all(color: _borderDark, width: 1.0),
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text('GRAND TOTALS (${rows.length} LOTS EVALUATED):',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
+                pw.Text(
+                    'Input: ${QuantityFormatter.formatClean(totalInput)} KG  |  Output: ${QuantityFormatter.formatClean(totalOutput)} KG  |  Loss: ${QuantityFormatter.formatClean(totalLoss)} KG  |  Overall Yield: ${avgYield.toStringAsFixed(2)}%',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 18),
+          _buildSignatorySection(),
+        ],
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Tea Production & Yield Reconciliation'),
       ),
-      padding: const pw.EdgeInsets.only(top: 6),
+    );
+
+    final filename = 'Tea_Production_Yield_Report_${DateTime.now().millisecondsSinceEpoch}.pdf';
+    await _outputPdf(pdf, filename, share: share, format: PdfPageFormat.a4.landscape);
+  }
+
+  static pw.Widget _buildKpiPdfCell(String label, String value) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.center,
+      children: [
+        pw.Text(label, style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700)),
+        pw.SizedBox(height: 2),
+        pw.Text(value, style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
+      ],
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // COMMON REUSABLE REPORT COMPONENTS (Header, Summary, Signatures, Footer)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  static pw.Widget _buildReportHeader(String title, {String? subtitle}) {
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(bottom: 12),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(bottom: pw.BorderSide(color: _brandPrimary, width: 2.0)),
+      ),
+      padding: const pw.EdgeInsets.only(bottom: 8),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.end,
         children: [
-          pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
-          pw.Text('Page ${context.pageNumber} of ${context.pagesCount}',
-              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('BENCHMARK MMS',
+                    style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
+                pw.SizedBox(height: 2),
+                pw.Text(title,
+                    style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
+                if (subtitle != null && subtitle.isNotEmpty) ...[
+                  pw.SizedBox(height: 2),
+                  pw.Text(subtitle, style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+                ],
+              ],
+            ),
+          ),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              pw.Text('Report Date: ${AppDateFormatter.format(DateTime.now())}',
+                  style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
+              pw.Text('Time: ${AppDateFormatter.formatTime(DateTime.now())}',
+                  style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  static pw.Widget _buildReportHeader(String title, {String? subtitle}) {
+  static pw.Widget _buildSummaryCard({
+    required int totalCount,
+    required String title,
+    String? extraInfo,
+  }) {
     return pw.Container(
-      margin: const pw.EdgeInsets.only(bottom: 14),
-      decoration: const pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: _brandPrimary, width: 1.5)),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: pw.BoxDecoration(
+        color: _tableZebraBg,
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+        border: pw.Border.all(color: _borderGrey, width: 0.8),
       ),
-      padding: const pw.EdgeInsets.only(bottom: 8),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text('BENCHMARK MMS',
-                  style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
-              pw.Text(title, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-              if (subtitle != null && subtitle.isNotEmpty)
-                pw.Text(subtitle, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+              pw.Text('$title (Total Items: $totalCount)',
+                  style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
+              if (extraInfo != null && extraInfo.isNotEmpty) ...[
+                pw.SizedBox(height: 2),
+                pw.Text(extraInfo, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+              ],
             ],
           ),
-          pw.Text('Generated: ${AppDateFormatter.formatWithTime(DateTime.now())}',
-              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.white,
+              border: pw.Border.all(color: _borderGrey, width: 0.5),
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
+            ),
+            child: pw.Text('COUNT: $totalCount',
+                style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
+          ),
         ],
       ),
     );
@@ -1115,11 +1520,11 @@ class PdfExportService {
 
   static pw.Widget _buildFooter(pw.Context context, String label) {
     return pw.Container(
-      margin: const pw.EdgeInsets.only(top: 10),
+      margin: const pw.EdgeInsets.only(top: 8),
       decoration: const pw.BoxDecoration(
-        border: pw.Border(top: pw.BorderSide(color: _borderGrey, width: 0.5)),
+        border: pw.Border(top: pw.BorderSide(color: _borderGrey, width: 0.6)),
       ),
-      padding: const pw.EdgeInsets.only(top: 6),
+      padding: const pw.EdgeInsets.only(top: 4),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [

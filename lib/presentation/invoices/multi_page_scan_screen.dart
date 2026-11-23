@@ -168,7 +168,7 @@ class _MultiPageScanScreenState extends State<MultiPageScanScreen> {
 
   Future<void> _importPdfOrFiles() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
         allowMultiple: true,

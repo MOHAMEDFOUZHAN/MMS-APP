@@ -15,6 +15,8 @@ class TeaTransferredMaterial {
   final double netTransferred;
   final double totalConsumed;
   final double currentBalance;
+  final String vendorName;
+  final String teaType;
 
   TeaTransferredMaterial({
     required this.code,
@@ -23,6 +25,8 @@ class TeaTransferredMaterial {
     required this.netTransferred,
     this.totalConsumed = 0.0,
     required this.currentBalance,
+    this.vendorName = 'N/A',
+    this.teaType = '',
   });
 }
 
@@ -46,18 +50,117 @@ class TeaDepartmentSummary {
   });
 }
 
+class TeaFifoLotModel {
+  final int transferId;
+  final String lotNo;
+  final DateTime receivedDate;
+  final DateTime? receivedAt;
+  final double transferredQty;
+  final double consumedQty;
+  final double availableQty;
+  final String uom;
+  final String vendorName;
+  final bool isOldestFifo;
+
+  TeaFifoLotModel({
+    required this.transferId,
+    required this.lotNo,
+    required this.receivedDate,
+    this.receivedAt,
+    required this.transferredQty,
+    required this.consumedQty,
+    required this.availableQty,
+    required this.uom,
+    this.vendorName = 'N/A',
+    this.isOldestFifo = false,
+  });
+
+  factory TeaFifoLotModel.fromJson(Map<String, dynamic> json) {
+    DateTime parseDate(dynamic val) {
+      if (val == null) return DateTime.now();
+      try {
+        return DateTime.parse(val.toString().split('T')[0]);
+      } catch (_) {
+        return DateTime.now();
+      }
+    }
+
+    return TeaFifoLotModel(
+      transferId: (json['transfer_id'] as num?)?.toInt() ?? 0,
+      lotNo: (json['lot_no'] ?? '').toString().trim(),
+      receivedDate: parseDate(json['received_date']),
+      receivedAt: json['received_at'] != null ? DateTime.tryParse(json['received_at'].toString()) : null,
+      transferredQty: (json['transferred_qty'] as num?)?.toDouble() ?? 0.0,
+      consumedQty: (json['consumed_qty'] as num?)?.toDouble() ?? 0.0,
+      availableQty: (json['available_qty'] as num?)?.toDouble() ?? 0.0,
+      uom: (json['uom'] ?? 'kg').toString().trim(),
+      vendorName: (json['vendor_name'] ?? 'N/A').toString().trim(),
+      isOldestFifo: json['is_oldest_fifo'] == true,
+    );
+  }
+}
+
 class TeaConsumptionRepository {
   SupabaseClient get _client => SupabaseConfig.client;
 
-  /// Fetch only materials that have been transferred to the Tea department
+  /// Fetch available lots for a material in strict FIFO order (Oldest received first)
+  Future<List<TeaFifoLotModel>> fetchMaterialFifoLots(String materialCode) async {
+    try {
+      final res = await _client.rpc('get_tea_material_fifo_lots', params: {
+        'p_material_code': materialCode.trim(),
+      });
+      if (res is List) {
+        return res
+            .map((r) => TeaFifoLotModel.fromJson(Map<String, dynamic>.from(r as Map)))
+            .where((lot) => lot.availableQty > 0.0001)
+            .toList();
+      }
+      return [];
+    } catch (e) {
+      debugPrint('Error fetching material FIFO lots: $e');
+      return [];
+    }
+  }
+
+  /// Fetch only materials that have been validly transferred to Tea department with positive balance
   Future<List<TeaTransferredMaterial>> fetchTransferredMaterials({
     bool onlyWithPositiveBalance = false,
   }) async {
     try {
-      // 1. Fetch transfers strictly assigned to Tea department
+      // 1. Authoritative backend RPC for Tea eligible materials
+      try {
+        final rpcRes = await _client.rpc('get_tea_eligible_materials');
+        if (rpcRes is List) {
+          final list = rpcRes.map((row) {
+            final map = row as Map<String, dynamic>;
+            final bal = (map['current_balance'] as num?)?.toDouble() ?? 0.0;
+            return TeaTransferredMaterial(
+              code: (map['material_code'] ?? '').toString().trim(),
+              description: (map['description'] ?? '').toString().trim(),
+              units: (map['unit'] ?? 'kg').toString().trim(),
+              netTransferred: (map['net_transferred'] as num?)?.toDouble() ?? 0.0,
+              totalConsumed: (map['total_consumed'] as num?)?.toDouble() ?? 0.0,
+              currentBalance: bal,
+              vendorName: (map['vendor_name'] ?? 'N/A').toString().trim().isEmpty
+                  ? 'N/A'
+                  : (map['vendor_name'] ?? 'N/A').toString().trim(),
+              teaType: (map['tea_type'] ?? '').toString().trim(),
+            );
+          }).toList();
+
+          if (onlyWithPositiveBalance) {
+            return list.where((m) => m.currentBalance > 0.0001).toList();
+          }
+          return list;
+        }
+      } catch (rpcErr) {
+        debugPrint('Warning: get_tea_eligible_materials RPC fallback: $rpcErr');
+      }
+
+      // 2. Fallback query if RPC unavailable
       final transfersRes = await _client
           .from('transfers')
-          .select('code, description, units, outward, return_units, department, category')
+          .select('code, description, units, outward, return_units, department, category, tea_type')
           .ilike('department', 'TEA');
 
       final Map<String, Map<String, dynamic>> materialMap = {};
@@ -65,7 +168,6 @@ class TeaConsumptionRepository {
       for (final row in (transfersRes as List<dynamic>)) {
         final dept = (row['department'] ?? '').toString().trim().toUpperCase();
 
-        // Must strictly be transferred to Tea
         if (dept == 'TEA') {
           final code = (row['code'] ?? '').toString().trim();
           if (code.isEmpty) continue;
@@ -74,6 +176,7 @@ class TeaConsumptionRepository {
           final units = (row['units'] ?? 'kg').toString().trim();
           final outward = (row['outward'] as num?)?.toDouble() ?? 0.0;
           final returnUnits = (row['return_units'] as num?)?.toDouble() ?? 0.0;
+          final teaType = (row['tea_type'] ?? '').toString().trim();
 
           if (!materialMap.containsKey(code)) {
             materialMap[code] = {
@@ -82,16 +185,20 @@ class TeaConsumptionRepository {
               'units': units,
               'total_received': 0.0,
               'total_returned': 0.0,
+              'tea_type': teaType,
             };
           }
           materialMap[code]!['total_received'] =
               (materialMap[code]!['total_received'] as double) + outward;
           materialMap[code]!['total_returned'] =
               (materialMap[code]!['total_returned'] as double) + returnUnits;
+          if (teaType.isNotEmpty && (materialMap[code]!['tea_type'] as String).isEmpty) {
+            materialMap[code]!['tea_type'] = teaType;
+          }
         }
       }
 
-      // 2. Fetch total consumed for each material from ledger
+      // Fetch total consumed for each material from ledger
       final consumptionRes = await _client
           .from('tea_consumption_ledger')
           .select('material_code, consumed_qty');
@@ -130,6 +237,7 @@ class TeaConsumptionRepository {
             netTransferred: netTransferred,
             totalConsumed: consumed,
             currentBalance: balance,
+            teaType: (entry['tea_type'] as String?) ?? '',
           ),
         );
       }
@@ -268,14 +376,31 @@ class TeaConsumptionRepository {
     }
   }
 
-  /// Fetch live stock ledger for Tea Material Received page
+  /// Fetch live stock ledger for Tea Material Received page (includes associated vendor name)
   Future<List<TeaMaterialReceivedModel>> fetchTeaMaterialReceivedStock({
     String? search,
     String? category,
     bool onlyWithBalance = false,
   }) async {
     try {
-      // 1. Fetch transfers for Tea department
+      // 1. Authoritative backend RPC for Tea Material Received Stock
+      try {
+        final rpcRes = await _client.rpc('get_tea_material_received_stock', params: {
+          'p_search': (search != null && search.trim().isNotEmpty) ? search.trim() : null,
+          'p_category': (category != null && category.isNotEmpty && category != 'All') ? category.trim() : null,
+          'p_only_with_balance': onlyWithBalance,
+        });
+
+        if (rpcRes is List) {
+          return rpcRes
+              .map((row) => TeaMaterialReceivedModel.fromJson(row as Map<String, dynamic>))
+              .toList();
+        }
+      } catch (rpcErr) {
+        debugPrint('Warning: get_tea_material_received_stock RPC fallback: $rpcErr');
+      }
+
+      // 2. Fallback query if RPC unavailable
       final transfersRes = await _client
           .from('transfers')
           .select('code, description, units, outward, return_units, department, category, created_at, date')

@@ -2,7 +2,7 @@ name: mms_app
 description: "Benchmark Material Management System (Benchmark MMS) - Mobile & Tablet App"
 publish_to: 'none'
 
-version: 1.0.55+58
+version: 1.0.69+72
 
 environment:
   sdk: ^3.8.1
@@ -34,7 +34,7 @@ dependencies:
 
   # Document Capture & File Picker
   image_picker: ^1.1.2
-  file_picker: ^8.1.7
+  file_picker: ^11.0.3
   image: ^4.5.4
 
   # Reporting, Export, Printing & Share
