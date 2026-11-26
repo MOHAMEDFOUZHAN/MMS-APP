@@ -15,8 +15,10 @@ import '../../core/services/pdf_export_service.dart';
 import 'add_invoice_screen.dart';
 import 'multi_page_scan_screen.dart';
 import 'ocr_scan_screen.dart';
+import 'purchase_return_screen.dart';
 import 'view_invoice_screen.dart';
 import 'without_invoice_screen.dart';
+import '../reports/purchase_return_report_screen.dart';
 
 class InvoiceListScreen extends ConsumerStatefulWidget {
   const InvoiceListScreen({super.key});
@@ -159,6 +161,16 @@ class _InvoiceListScreenState extends ConsumerState<InvoiceListScreen> {
                     },
                   ),
                   const SizedBox(width: 8),
+                  GlassButton(
+                    text: 'Purchase Returns',
+                    height: 36,
+                    icon: Icons.assignment_return_rounded,
+                    color: AppColors.warning,
+                    onPressed: () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const PurchaseReturnReportScreen()));
+                    },
+                  ),
+                  const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(Icons.print_rounded, color: AppColors.primaryLight, size: 20),
                     tooltip: 'Print Invoices Register (PDF)',
@@ -259,7 +271,29 @@ class _InvoiceListScreenState extends ConsumerState<InvoiceListScreen> {
                     ],
                   ],
                 ),
-                StatusBadge(status: inv.paymentStatus),
+                Row(
+                  children: [
+                    if (inv.hasReturns) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: (inv.isFullyReturned ? AppColors.danger : AppColors.warning).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          inv.isFullyReturned ? 'FULLY RETURNED' : 'PARTIAL RETURN (-₹${QuantityFormatter.formatClean(inv.returnedAmount)})',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: inv.isFullyReturned ? AppColors.danger : AppColors.warning,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    StatusBadge(status: inv.paymentStatus),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -278,13 +312,28 @@ class _InvoiceListScreenState extends ConsumerState<InvoiceListScreen> {
                     ),
                   ),
                 ),
-                Text(
-                  QuantityFormatter.formatCurrency(inv.finalTotal > 0 ? inv.finalTotal : inv.grandTotal),
-                  style: GoogleFonts.inter(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.success,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      QuantityFormatter.formatCurrency(inv.finalTotal > 0 ? inv.finalTotal : inv.grandTotal),
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: inv.hasReturns ? AppColors.textPrimary : AppColors.success,
+                        decoration: inv.isFullyReturned ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    if (inv.hasReturns && !inv.isFullyReturned)
+                      Text(
+                        'Net: ${QuantityFormatter.formatCurrency(inv.netPayable)}',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.success,
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -354,6 +403,30 @@ class _InvoiceListScreenState extends ConsumerState<InvoiceListScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                if (!inv.isFullyReturned) ...[
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.warning,
+                      side: BorderSide(color: AppColors.warning.withValues(alpha: 0.8), width: 0.8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      visualDensity: VisualDensity.compact,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    ),
+                    icon: const Icon(Icons.assignment_return_rounded, size: 14),
+                    label: const Text('Return', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    onPressed: () async {
+                      try {
+                        final details = await ref.read(invoicesRepositoryProvider).fetchInvoiceDetails(inv.id);
+                        if (!context.mounted) return;
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseReturnScreen(existingInvoice: details)));
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to load invoice: $e')));
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primaryLight,

@@ -11,7 +11,9 @@ import '../../shared/widgets/confirmation_dialog.dart';
 import '../../shared/widgets/empty_state_widget.dart';
 import '../../shared/widgets/status_badge.dart';
 import '../providers/app_providers.dart';
+import '../providers/purchase_return_providers.dart';
 import 'add_invoice_screen.dart';
+import 'purchase_return_screen.dart';
 
 class ViewInvoiceScreen extends ConsumerStatefulWidget {
   final int invoiceId;
@@ -92,6 +94,16 @@ class _ViewInvoiceScreenState extends ConsumerState<ViewInvoiceScreen> {
                   onPressed: () => PdfExportService.printInvoice(inv, share: true),
                 ),
                 IconButton(
+                  icon: const Icon(Icons.assignment_return_rounded, color: AppColors.warning),
+                  tooltip: inv.isFullyReturned ? 'Fully Returned' : 'Purchase Return / Debit Note',
+                  onPressed: inv.isFullyReturned
+                      ? null
+                      : () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => PurchaseReturnScreen(existingInvoice: inv)),
+                          ),
+                ),
+                IconButton(
                   icon: const Icon(Icons.edit_outlined, color: AppColors.secondary),
                   tooltip: 'Edit Invoice',
                   onPressed: () => Navigator.push(
@@ -145,7 +157,29 @@ class _ViewInvoiceScreenState extends ConsumerState<ViewInvoiceScreen> {
                                 style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primaryLight),
                               ),
                             ),
-                            StatusBadge(status: inv.paymentStatus),
+                            Row(
+                              children: [
+                                if (inv.hasReturns) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: (inv.isFullyReturned ? AppColors.danger : AppColors.warning).withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      inv.isFullyReturned ? 'FULLY RETURNED' : 'PARTIALLY RETURNED',
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                        color: inv.isFullyReturned ? AppColors.danger : AppColors.warning,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                StatusBadge(status: inv.paymentStatus),
+                              ],
+                            ),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -293,16 +327,133 @@ class _ViewInvoiceScreenState extends ConsumerState<ViewInvoiceScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('Final Bill Total', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                            Text('Original Invoice Total', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                             Text(
                               QuantityFormatter.formatCurrency(inv.finalTotal > 0 ? inv.finalTotal : inv.grandTotal),
-                              style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.success),
+                              style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                             ),
                           ],
                         ),
+                        if (inv.hasReturns) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('Returned Amount (Debit Note)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.warning)),
+                              Text(
+                                '- ${QuantityFormatter.formatCurrency(inv.returnedAmount)}',
+                                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.warning),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('Net Payable Balance', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                              Text(
+                                QuantityFormatter.formatCurrency(inv.netPayable),
+                                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.success),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
+
+                  // Purchase Returns List Section (if returns exist)
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final returnsAsync = ref.watch(invoiceReturnsProvider(inv.id));
+                      return returnsAsync.maybeWhen(
+                        data: (returns) {
+                          if (returns.isEmpty) return const SizedBox.shrink();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 16),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Debit Notes / Returns Issued (${returns.length})',
+                                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.warning),
+                                  ),
+                                  Text(
+                                    'Total: -₹${QuantityFormatter.formatClean(inv.returnedAmount)}',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.warning),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ...returns.map((ret) => GlassCard(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.all(12),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              ret.returnNo,
+                                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.warning),
+                                            ),
+                                            Text(
+                                              'Date: ${AppDateFormatter.format(ret.returnDate)} • ${ret.reason}',
+                                              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                            ),
+                                            Text(
+                                              '${ret.items.length} items (${QuantityFormatter.formatClean(ret.totalReturnedQty)} units)',
+                                              style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                                            ),
+                                          ],
+                                        ),
+                                        Row(
+                                          children: [
+                                            Text(
+                                              '-₹${QuantityFormatter.formatClean(ret.grandTotal)}',
+                                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.warning),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            IconButton(
+                                              icon: const Icon(Icons.print_rounded, size: 18, color: AppColors.primaryLight),
+                                              tooltip: 'Print Debit Note',
+                                              onPressed: () => PdfExportService.printPurchaseReturn(ret),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  )),
+                            ],
+                          );
+                        },
+                        orElse: () => const SizedBox.shrink(),
+                      );
+                    },
+                  ),
+
+                  // Return Action Button
+                  if (!inv.isFullyReturned) ...[
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.assignment_return_rounded, color: AppColors.warning),
+                      label: const Text('Return Materials / Issue Debit Note', style: TextStyle(color: AppColors.warning)),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: AppColors.warning.withValues(alpha: 0.5)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => PurchaseReturnScreen(existingInvoice: inv)),
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             );

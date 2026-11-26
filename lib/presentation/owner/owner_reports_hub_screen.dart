@@ -9,6 +9,7 @@ import '../reports/department_consumption_report.dart';
 import '../reports/material_directory_report.dart';
 import '../reports/mur_report.dart';
 import '../reports/out_of_stock_report.dart';
+import '../reports/purchase_return_report_screen.dart';
 import '../reports/reorder_report.dart';
 import '../reports/storage_report.dart';
 import '../transfers/transfers_screen.dart';
@@ -38,6 +39,13 @@ class OwnerReportsHubScreen extends StatelessWidget {
         icon: Icons.calendar_view_day_rounded,
         accent: const Color(0xFF06B6D4),
         screenBuilder: () => const DailyStockLedgerReport(),
+      ),
+      _ReportCardDef(
+        id: 'R02B',
+        title: 'Purchase Return Report',
+        icon: Icons.assignment_return_rounded,
+        accent: const Color(0xFFF59E0B),
+        screenBuilder: () => const PurchaseReturnReportScreen(),
       ),
       _ReportCardDef(
         id: 'R03',

@@ -10,6 +10,7 @@ import '../../data/models/report_models.dart';
 import '../../data/models/transfer_model.dart';
 import '../../data/models/tea_material_received_model.dart';
 import '../../data/models/tea_production_yield_model.dart';
+import '../../data/models/purchase_return_model.dart';
 import '../formatters/app_date_formatter.dart';
 import '../formatters/quantity_formatter.dart';
 
@@ -1516,6 +1517,367 @@ class PdfExportService {
         ],
       ),
     );
+  }
+
+  /// =========================================================================
+  /// 16. PURCHASE RETURN / DEBIT NOTE MEMO (A4 Portrait)
+  /// =========================================================================
+  static Future<void> printPurchaseReturn(PurchaseReturnModel pr, {bool share = false}) async {
+    final pdf = pw.Document();
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+        header: (context) => _buildPurchaseReturnHeader(pr),
+        build: (context) => [
+          _buildPurchaseReturnDetailsSection(pr),
+          pw.SizedBox(height: 12),
+          _buildPurchaseReturnItemsTable(pr),
+          pw.SizedBox(height: 12),
+          _buildPurchaseReturnTotalsSection(pr),
+          pw.SizedBox(height: 20),
+          _buildSignatorySection(),
+        ],
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Purchase Return Debit Note'),
+      ),
+    );
+
+    final filename = 'DebitNote_${pr.returnNo.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}.pdf';
+    await _outputPdf(pdf, filename, share: share, format: PdfPageFormat.a4);
+  }
+
+  static pw.Widget _buildPurchaseReturnHeader(PurchaseReturnModel pr) {
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(bottom: 12),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(bottom: pw.BorderSide(color: PdfColors.red900, width: 2)),
+      ),
+      padding: const pw.EdgeInsets.only(bottom: 8),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text('BENCHMARK MMS',
+                  style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
+              pw.Text('Material Management & Inward System',
+                  style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey800)),
+              pw.Text('Purchase Return Voucher / Vendor Debit Note',
+                  style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+            ],
+          ),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              pw.Text('PURCHASE RETURN / DEBIT NOTE',
+                  style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
+              pw.SizedBox(height: 3),
+              pw.Text('Return Memo #: ${pr.returnNo}',
+                  style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold)),
+              pw.Text('Date: ${AppDateFormatter.format(pr.returnDate)}',
+                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey800)),
+              pw.Container(
+                margin: const pw.EdgeInsets.only(top: 4),
+                padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.red100,
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
+                  border: pw.Border.all(color: PdfColors.red700, width: 0.8),
+                ),
+                child: pw.Text(
+                  pr.returnType == 'FULL' ? 'TYPE: FULL INVOICE RETURN' : 'TYPE: PARTIAL RETURN',
+                  style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.red900),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _buildPurchaseReturnDetailsSection(PurchaseReturnModel pr) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(10),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: _borderGrey, width: 0.8),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+        color: _tableZebraBg,
+      ),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(
+            flex: 5,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                _buildInfoLine('Vendor / Supplier:', pr.vendor, isBold: true),
+                _buildInfoLine('Brand / Origin:', pr.brand.isNotEmpty ? pr.brand : 'Standard Factory'),
+                _buildInfoLine('Reason for Return:', pr.reason, isBold: true),
+                if (pr.remarks.isNotEmpty)
+                  _buildInfoLine('Remarks / Notes:', pr.remarks),
+              ],
+            ),
+          ),
+          pw.SizedBox(width: 14),
+          pw.Expanded(
+            flex: 5,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                _buildInfoLine('Original Inward Invoice #:', pr.invoiceNo, isBold: true),
+                _buildInfoLine('Return Date:', AppDateFormatter.format(pr.returnDate)),
+                _buildInfoLine('Materials Returned Count:', '${pr.items.length} items (${QuantityFormatter.formatClean(pr.totalReturnedQty)} units)'),
+                _buildInfoLine('Stock Adjustment:', 'Reversed and decremented from live inventory'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _buildPurchaseReturnItemsTable(PurchaseReturnModel pr) {
+    return pw.TableHelper.fromTextArray(
+      headers: [
+        '#',
+        'Material Code & Description',
+        'Invoiced Qty',
+        'Return Qty',
+        'Rate',
+        'Disc %',
+        'Taxable',
+        'Tax (GST)',
+        'Debit Total (INR)',
+      ],
+      data: pr.items.asMap().entries.map((entry) {
+        final idx = entry.key + 1;
+        final item = entry.value;
+        final taxVal = item.itemGstValue + item.itemIgstValue;
+        return [
+          idx.toString(),
+          item.description.isNotEmpty ? '${item.material}\n${item.description}' : item.material,
+          '${QuantityFormatter.formatClean(item.invoicedQuantity)} ${item.unit}',
+          '${QuantityFormatter.formatClean(item.returnedQuantity)} ${item.unit}',
+          QuantityFormatter.formatClean(item.unitPrice),
+          item.discountPercentage > 0 ? '${QuantityFormatter.formatClean(item.discountPercentage)}%' : '0%',
+          QuantityFormatter.formatClean(item.itemSubtotal),
+          QuantityFormatter.formatClean(taxVal),
+          QuantityFormatter.formatClean(item.itemTotal),
+        ];
+      }).toList(),
+      headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8),
+      headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
+      rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+      oddRowDecoration: const pw.BoxDecoration(
+        color: _tableZebraBg,
+        border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+      ),
+      cellStyle: const pw.TextStyle(fontSize: 7.5),
+      cellAlignment: pw.Alignment.centerLeft,
+      cellAlignments: {
+        0: pw.Alignment.center,
+        1: pw.Alignment.centerLeft,
+        2: pw.Alignment.centerRight,
+        3: pw.Alignment.centerRight,
+        4: pw.Alignment.centerRight,
+        5: pw.Alignment.center,
+        6: pw.Alignment.centerRight,
+        7: pw.Alignment.centerRight,
+        8: pw.Alignment.centerRight,
+      },
+      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+    );
+  }
+
+  static pw.Widget _buildPurchaseReturnTotalsSection(PurchaseReturnModel pr) {
+    final totalTax = pr.totalGst + pr.totalIgst;
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(
+          flex: 5,
+          child: pw.Container(
+            padding: const pw.EdgeInsets.all(8),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: _borderGrey, width: 0.8),
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('TERMS & INVENTORY NOTICE:',
+                    style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
+                pw.SizedBox(height: 3),
+                pw.Text(
+                  '1. This Debit Note acknowledges the return of goods to the vendor.\n'
+                  '2. The returned amount is deducted from the original invoice total.\n'
+                  '3. Material inventory stocks have been updated accordingly.',
+                  style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                ),
+              ],
+            ),
+          ),
+        ),
+        pw.SizedBox(width: 14),
+        pw.Expanded(
+          flex: 5,
+          child: pw.Container(
+            padding: const pw.EdgeInsets.all(8),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: _borderDark, width: 1),
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+              color: PdfColors.white,
+            ),
+            child: pw.Column(
+              children: [
+                _buildTotalRow('Taxable Subtotal (Excl. Tax):', 'INR ${QuantityFormatter.formatClean(pr.totalExclTax)}'),
+                if (pr.totalGst > 0)
+                  _buildTotalRow('GST (CGST + SGST):', 'INR ${QuantityFormatter.formatClean(pr.totalGst)}'),
+                if (pr.totalIgst > 0)
+                  _buildTotalRow('IGST:', 'INR ${QuantityFormatter.formatClean(pr.totalIgst)}'),
+                if (totalTax > 0 && pr.totalGst == 0 && pr.totalIgst == 0)
+                  _buildTotalRow('Total Tax:', 'INR ${QuantityFormatter.formatClean(totalTax)}'),
+                if (pr.roundOffValue != 0)
+                  _buildTotalRow('Round Off:', 'INR ${QuantityFormatter.formatClean(pr.roundOffValue)}'),
+                pw.Divider(color: _borderDark, thickness: 1),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text('TOTAL DEBIT NOTE VALUE:',
+                        style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
+                    pw.Text('INR ${QuantityFormatter.formatClean(pr.grandTotal)}',
+                        style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// =========================================================================
+  /// 17. PURCHASE RETURN SUMMARY REPORT (A4 Landscape)
+  /// =========================================================================
+  static Future<void> printPurchaseReturnReport(
+    List<PurchaseReturnModel> list,
+    DateTime? fromDate,
+    DateTime? toDate, {
+    bool share = false,
+  }) async {
+    final pdf = pw.Document();
+
+    final dateRangeStr = (fromDate != null && toDate != null)
+        ? '${AppDateFormatter.format(fromDate)} to ${AppDateFormatter.format(toDate)}'
+        : 'All Recorded Returns';
+
+    // Summary Tallies
+    double totalQty = 0.0;
+    double totalTaxable = 0.0;
+    double totalTax = 0.0;
+    double grandDebitTotal = 0.0;
+
+    for (final r in list) {
+      totalQty += r.totalReturnedQty;
+      totalTaxable += r.totalExclTax;
+      totalTax += (r.totalGst + r.totalIgst);
+      grandDebitTotal += r.grandTotal;
+    }
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        header: (context) => _buildReportHeader('Purchase Return Summary Report', subtitle: 'Date Range: $dateRangeStr'),
+        build: (context) => [
+          pw.TableHelper.fromTextArray(
+            headers: [
+              'Return #',
+              'Date',
+              'Orig Inv #',
+              'Vendor',
+              'Reason',
+              'Items',
+              'Return Qty',
+              'Taxable (INR)',
+              'Tax (INR)',
+              'Debit Total (INR)',
+            ],
+            data: list.map((r) => [
+              r.returnNo,
+              AppDateFormatter.format(r.returnDate),
+              r.invoiceNo,
+              r.vendor,
+              r.reason,
+              r.totalItemsReturned.toString(),
+              QuantityFormatter.formatClean(r.totalReturnedQty),
+              QuantityFormatter.formatClean(r.totalExclTax),
+              QuantityFormatter.formatClean(r.totalGst + r.totalIgst),
+              QuantityFormatter.formatClean(r.grandTotal),
+            ]).toList(),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8),
+            headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 7.5),
+            cellAlignment: pw.Alignment.centerLeft,
+            cellAlignments: {
+              0: pw.Alignment.centerLeft,
+              1: pw.Alignment.center,
+              2: pw.Alignment.centerLeft,
+              3: pw.Alignment.centerLeft,
+              4: pw.Alignment.centerLeft,
+              5: pw.Alignment.center,
+              6: pw.Alignment.centerRight,
+              7: pw.Alignment.centerRight,
+              8: pw.Alignment.centerRight,
+              9: pw.Alignment.centerRight,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          ),
+          pw.SizedBox(height: 12),
+          // Grand Totals Summary Row
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border.all(color: _borderDark, width: 1),
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text('GRAND TOTALS (${list.length} Returns):',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _brandPrimary)),
+                pw.Text('Total Qty Returned: ${QuantityFormatter.formatClean(totalQty)} units',
+                    style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                pw.Text('Total Taxable: INR ${QuantityFormatter.formatClean(totalTaxable)}',
+                    style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                pw.Text('Total Tax: INR ${QuantityFormatter.formatClean(totalTax)}',
+                    style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                pw.Text('TOTAL DEBIT: INR ${QuantityFormatter.formatClean(grandDebitTotal)}',
+                    style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
+        ],
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Purchase Return Report'),
+      ),
+    );
+
+    final filename = 'Purchase_Return_Report_${DateTime.now().millisecondsSinceEpoch}.pdf';
+    await _outputPdf(pdf, filename, share: share, format: PdfPageFormat.a4.landscape);
   }
 
   static pw.Widget _buildFooter(pw.Context context, String label) {

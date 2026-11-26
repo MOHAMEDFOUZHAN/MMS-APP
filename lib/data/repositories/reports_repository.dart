@@ -77,11 +77,22 @@ class ReportsRepository {
           .select('code, outward, return_units')
           .eq('date', dateStr);
 
+      final purchaseReturnsRes = await _client
+          .from('purchase_return_items')
+          .select('material, returned_quantity, purchase_returns!inner(return_date)')
+          .eq('purchase_returns.return_date', dateStr);
+
       final purchaseMap = <String, double>{};
       for (final p in purchasesRes as List<dynamic>) {
         final code = p['material']?.toString() ?? '';
         final q = (p['quantity'] as num?)?.toDouble() ?? 0.0;
         purchaseMap[code] = (purchaseMap[code] ?? 0.0) + q;
+      }
+
+      for (final pr in purchaseReturnsRes as List<dynamic>) {
+        final code = pr['material']?.toString() ?? '';
+        final retQ = (pr['returned_quantity'] as num?)?.toDouble() ?? 0.0;
+        purchaseMap[code] = (purchaseMap[code] ?? 0.0) - retQ;
       }
 
       final transferOutMap = <String, double>{};

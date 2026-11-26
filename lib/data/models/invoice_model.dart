@@ -12,6 +12,7 @@ class InvoiceItemModel {
   final double itemGstValue;
   final double itemIgstValue;
   final double itemTotal;
+  final double returnedQuantity;
   final String lotNo;
   final String batchNo;
   final String hsnSac;
@@ -33,6 +34,7 @@ class InvoiceItemModel {
     this.itemGstValue = 0.0,
     this.itemIgstValue = 0.0,
     this.itemTotal = 0.0,
+    this.returnedQuantity = 0.0,
     this.lotNo = '',
     this.batchNo = '',
     this.hsnSac = '',
@@ -57,6 +59,7 @@ class InvoiceItemModel {
       itemGstValue: (json['item_gst_value'] as num?)?.toDouble() ?? 0.0,
       itemIgstValue: (json['item_igst_value'] as num?)?.toDouble() ?? 0.0,
       itemTotal: (json['item_total'] as num?)?.toDouble() ?? 0.0,
+      returnedQuantity: (json['returned_quantity'] as num?)?.toDouble() ?? 0.0,
       lotNo: lot,
       batchNo: json['batch_no']?.toString() ?? lot,
       hsnSac: json['hsn_sac']?.toString() ?? '',
@@ -66,10 +69,15 @@ class InvoiceItemModel {
     );
   }
 
+  double get remainingReturnableQuantity => (quantity - returnedQuantity).clamp(0.0, double.infinity);
+  bool get canBeReturned => remainingReturnableQuantity > 0.0001;
+  bool get isFullyReturned => returnedQuantity >= quantity - 0.0001;
+
   Map<String, dynamic> toJson() {
     return {
       'material': material,
       'quantity': quantity,
+      'returned_quantity': returnedQuantity,
       'unit': unit,
       'unit_price': unitPrice,
       'discount_percentage': discountPercentage,
@@ -105,6 +113,8 @@ class InvoiceModel {
   final double roundOffValue;
   final double grandTotal;
   final double finalTotal;
+  final double returnedAmount;
+  final String returnStatus;
   final String paymentStatus;
   final String remarks;
   final DateTime? createdAt;
@@ -126,6 +136,8 @@ class InvoiceModel {
     this.roundOffValue = 0.0,
     this.grandTotal = 0.0,
     this.finalTotal = 0.0,
+    this.returnedAmount = 0.0,
+    this.returnStatus = 'NONE',
     this.paymentStatus = 'Pending',
     this.remarks = '',
     this.createdAt,
@@ -133,6 +145,11 @@ class InvoiceModel {
   });
 
   DateTime get effectiveDateTime => createdAt ?? date;
+
+  double get netPayable => (finalTotal - returnedAmount).clamp(0.0, double.infinity);
+  bool get hasReturns => returnedAmount > 0.0001 || returnStatus != 'NONE';
+  bool get isFullyReturned => returnStatus == 'FULL';
+  bool get isPartiallyReturned => returnStatus == 'PARTIAL';
 
   factory InvoiceModel.fromJson(Map<String, dynamic> json) {
     DateTime parseDate(dynamic val) {
@@ -166,6 +183,8 @@ class InvoiceModel {
       roundOffValue: (json['round_off_value'] as num?)?.toDouble() ?? 0.0,
       grandTotal: (json['grand_total'] as num?)?.toDouble() ?? 0.0,
       finalTotal: (json['final_total'] as num?)?.toDouble() ?? 0.0,
+      returnedAmount: (json['returned_amount'] as num?)?.toDouble() ?? 0.0,
+      returnStatus: json['return_status']?.toString() ?? 'NONE',
       paymentStatus: json['payment_status']?.toString() ?? 'Pending',
       remarks: json['remarks']?.toString() ?? '',
       createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,

@@ -8,6 +8,7 @@ import 'expiring_report.dart';
 import 'material_directory_report.dart';
 import 'mur_report.dart';
 import 'out_of_stock_report.dart';
+import 'purchase_return_report_screen.dart';
 import 'reorder_report.dart';
 import 'storage_report.dart';
 import 'tea_production_yield_report_screen.dart';
@@ -31,6 +32,12 @@ class ReportsHubScreen extends StatelessWidget {
         icon: Icons.calendar_view_day_rounded,
         color: AppColors.accent,
         screen: const DailyStockLedgerReport(),
+      ),
+      _ReportDef(
+        title: 'Purchase Return Report',
+        icon: Icons.assignment_return_rounded,
+        color: AppColors.warning,
+        screen: const PurchaseReturnReportScreen(),
       ),
       _ReportDef(
         title: 'Material Utilization Report (MUR)',

@@ -49,6 +49,8 @@ android/.gradle/
 android/build/
 *.apk
 *.db
+*.csv
+*.xlsx
 scratch/
 *.aab
 
