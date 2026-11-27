@@ -191,7 +191,7 @@ class ReportsRepository {
           .lte('date', toDate.toIso8601String().split('T')[0]);
 
       if (department != null && department.isNotEmpty && department != 'All') {
-        query = query.eq('department', department);
+        query = query.ilike('department', department.trim());
       }
 
       final response = await query;

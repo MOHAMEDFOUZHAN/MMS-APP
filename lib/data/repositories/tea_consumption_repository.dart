@@ -210,39 +210,72 @@ class TeaConsumptionRepository {
         consumedMap[code] = (consumedMap[code] ?? 0.0) + consumed;
       }
 
-      final List<TeaTransferredMaterial> results = [];
+      // Group CTC into bulk in fallback
+      double ctcReceived = 0.0;
+      double ctcReturned = 0.0;
+      double ctcConsumed = 0.0;
+      final List<TeaTransferredMaterial> nonCtcResults = [];
+
       for (final entry in materialMap.values) {
         final code = entry['code'] as String;
+        final desc = entry['description'] as String;
+        final type = (entry['tea_type'] as String?) ?? '';
         final totalReceived = entry['total_received'] as double;
         final totalReturned = entry['total_returned'] as double;
         final consumed = consumedMap[code] ?? 0.0;
 
-        // Skip any material that never had a valid outward transfer to Tea
         if (totalReceived <= 0.0001) continue;
 
-        // Available Balance = Valid Received - Consumed - Returned to Admin
-        final netTransferred = totalReceived - totalReturned;
-        final balance = (totalReceived - consumed - totalReturned).clamp(0.0, double.infinity);
+        final isCtc = code == 'CTC-BULK' ||
+            type.toUpperCase() == 'CTC' ||
+            desc.toUpperCase().contains('ASSAM') ||
+            desc.toUpperCase().contains('BOP') ||
+            desc.toUpperCase().contains('BP') ||
+            desc.toUpperCase().contains('PD') ||
+            desc.toUpperCase().contains('RD') ||
+            desc.toUpperCase().contains('SRD') ||
+            desc.toUpperCase().contains('PF');
 
-        // Filter out zero balance if requested (for consume dropdown)
-        if (onlyWithPositiveBalance && balance <= 0.0001) {
-          continue;
+        if (isCtc) {
+          ctcReceived += totalReceived;
+          ctcReturned += totalReturned;
+          ctcConsumed += consumed;
+        } else {
+          final netTransferred = totalReceived - totalReturned;
+          final balance = (totalReceived - consumed - totalReturned).clamp(0.0, double.infinity);
+          if (onlyWithPositiveBalance && balance <= 0.0001) continue;
+          nonCtcResults.add(
+            TeaTransferredMaterial(
+              code: code,
+              description: desc,
+              units: entry['units'] as String,
+              netTransferred: netTransferred,
+              totalConsumed: consumed,
+              currentBalance: balance,
+              teaType: type,
+            ),
+          );
         }
+      }
 
+      final results = <TeaTransferredMaterial>[];
+      final ctcBal = (ctcReceived - ctcReturned - ctcConsumed).clamp(0.0, double.infinity);
+      if (!onlyWithPositiveBalance || ctcBal > 0.0001) {
         results.add(
           TeaTransferredMaterial(
-            code: code,
-            description: entry['description'] as String,
-            units: entry['units'] as String,
-            netTransferred: netTransferred,
-            totalConsumed: consumed,
-            currentBalance: balance,
-            teaType: (entry['tea_type'] as String?) ?? '',
+            code: 'CTC-BULK',
+            description: 'CTC TEA (BULK)',
+            units: 'kg',
+            netTransferred: ctcReceived - ctcReturned,
+            totalConsumed: ctcConsumed,
+            currentBalance: ctcBal,
+            teaType: 'CTC',
+            vendorName: 'Various Estates (CTC Bulk Pool)',
           ),
         );
       }
-
-      results.sort((a, b) => a.description.toLowerCase().compareTo(b.description.toLowerCase()));
+      nonCtcResults.sort((a, b) => a.description.toLowerCase().compareTo(b.description.toLowerCase()));
+      results.addAll(nonCtcResults);
       return results;
     } catch (e) {
       debugPrint('Error fetching tea transferred materials: $e');
@@ -474,7 +507,12 @@ class TeaConsumptionRepository {
         }
       }
 
-      final List<TeaMaterialReceivedModel> list = [];
+      double ctcReceived = 0.0;
+      double ctcReturned = 0.0;
+      double ctcConsumed = 0.0;
+      DateTime? ctcLatestTx;
+      final List<TeaMaterialReceivedModel> nonCtcList = [];
+
       for (final entry in materialMap.values) {
         final code = entry['code'] as String;
         final desc = entry['description'] as String;
@@ -484,10 +522,19 @@ class TeaConsumptionRepository {
         final totalReturned = entry['total_returned'] as double;
         final totalConsumed = consumedMap[code] ?? 0.0;
 
-        // Materials with no actual inward transfer to Tea must never appear
         if (totalReceived <= 0.0001) continue;
 
-        final currentBalance = (totalReceived - totalConsumed - totalReturned).clamp(0.0, double.infinity);
+        final isCtc = code == 'CTC-BULK' ||
+            cat.toUpperCase() == 'TEA' && (
+              desc.toUpperCase().contains('ASSAM') ||
+              desc.toUpperCase().contains('BOP') ||
+              desc.toUpperCase().contains('BP') ||
+              desc.toUpperCase().contains('PD') ||
+              desc.toUpperCase().contains('RD') ||
+              desc.toUpperCase().contains('SRD') ||
+              desc.toUpperCase().contains('PF') ||
+              desc.toUpperCase().contains('CTC')
+            );
 
         DateTime? latestTx = entry['latest_tx'] as DateTime?;
         final latestCons = latestConsumptionMap[code];
@@ -495,45 +542,69 @@ class TeaConsumptionRepository {
           latestTx = latestCons;
         }
 
-        final stockStatus = currentBalance <= 0.0001
-            ? 'ZERO_BALANCE'
-            : (currentBalance <= 5.0 ? 'LOW_STOCK' : 'IN_STOCK');
-
-        // Apply filters
-        if (onlyWithBalance && currentBalance <= 0.0001) {
-          continue;
-        }
-
-        if (category != null && category.isNotEmpty && category != 'All' && cat.toUpperCase() != category.toUpperCase()) {
-          continue;
-        }
-
-        if (search != null && search.trim().isNotEmpty) {
-          final term = search.trim().toLowerCase();
-          final matchesCode = code.toLowerCase().contains(term);
-          final matchesDesc = desc.toLowerCase().contains(term);
-          if (!matchesCode && !matchesDesc) {
-            continue;
+        if (isCtc) {
+          ctcReceived += totalReceived;
+          ctcReturned += totalReturned;
+          ctcConsumed += totalConsumed;
+          if (latestTx != null && (ctcLatestTx == null || latestTx.isAfter(ctcLatestTx))) {
+            ctcLatestTx = latestTx;
           }
+        } else {
+          final currentBalance = (totalReceived - totalConsumed - totalReturned).clamp(0.0, double.infinity);
+          if (onlyWithBalance && currentBalance <= 0.0001) continue;
+          if (category != null && category.isNotEmpty && category != 'All' && cat.toUpperCase() != category.toUpperCase()) continue;
+          if (search != null && search.trim().isNotEmpty) {
+            final term = search.trim().toLowerCase();
+            if (!code.toLowerCase().contains(term) && !desc.toLowerCase().contains(term)) continue;
+          }
+          final stockStatus = currentBalance <= 0.0001
+              ? 'ZERO_BALANCE'
+              : (currentBalance <= 5.0 ? 'LOW_STOCK' : 'IN_STOCK');
+          nonCtcList.add(
+            TeaMaterialReceivedModel(
+              materialCode: code,
+              description: desc,
+              category: cat,
+              unit: units,
+              totalReceived: totalReceived,
+              totalConsumed: totalConsumed,
+              totalReturned: totalReturned,
+              currentBalance: currentBalance,
+              latestTransactionAt: latestTx,
+              stockStatus: stockStatus,
+            ),
+          );
         }
+      }
 
+      final list = <TeaMaterialReceivedModel>[];
+      final ctcBal = (ctcReceived - ctcReturned - ctcConsumed).clamp(0.0, double.infinity);
+      bool includeCtc = true;
+      if (onlyWithBalance && ctcBal <= 0.0001) includeCtc = false;
+      if (category != null && category.isNotEmpty && category != 'All' && 'TEA' != category.toUpperCase()) includeCtc = false;
+      if (search != null && search.trim().isNotEmpty) {
+        final term = search.trim().toLowerCase();
+        if (!'ctc-bulk'.contains(term) && !'ctc tea (bulk)'.contains(term)) includeCtc = false;
+      }
+      if (includeCtc && ctcReceived > 0.0001) {
         list.add(
           TeaMaterialReceivedModel(
-            materialCode: code,
-            description: desc,
-            category: cat,
-            unit: units,
-            totalReceived: totalReceived,
-            totalConsumed: totalConsumed,
-            totalReturned: totalReturned,
-            currentBalance: currentBalance,
-            latestTransactionAt: latestTx,
-            stockStatus: stockStatus,
+            materialCode: 'CTC-BULK',
+            description: 'CTC TEA (BULK)',
+            category: 'TEA',
+            unit: 'kg',
+            totalReceived: ctcReceived,
+            totalConsumed: ctcConsumed,
+            totalReturned: ctcReturned,
+            currentBalance: ctcBal,
+            latestTransactionAt: ctcLatestTx,
+            stockStatus: ctcBal <= 0.0001 ? 'ZERO_BALANCE' : (ctcBal <= 5.0 ? 'LOW_STOCK' : 'IN_STOCK'),
+            vendorName: 'Various Estates (CTC Bulk Pool)',
           ),
         );
       }
-
-      list.sort((a, b) => a.description.toLowerCase().compareTo(b.description.toLowerCase()));
+      nonCtcList.sort((a, b) => a.description.toLowerCase().compareTo(b.description.toLowerCase()));
+      list.addAll(nonCtcList);
       return list;
     } catch (e) {
       debugPrint('Error fetching tea material received stock: $e');
