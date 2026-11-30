@@ -25,11 +25,11 @@ class _DepartmentConsumptionReportState extends ConsumerState<DepartmentConsumpt
 
   @override
   Widget build(BuildContext context) {
-    final params = {
-      'from': _fromDate,
-      'to': _toDate,
-      'department': _selectedDept,
-    };
+    final params = (
+      from: _fromDate,
+      to: _toDate,
+      department: _selectedDept,
+    );
     final reportAsync = ref.watch(departmentConsumptionReportProvider(params));
 
     return Scaffold(

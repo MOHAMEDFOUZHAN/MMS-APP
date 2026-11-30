@@ -625,18 +625,12 @@ final dailyInwardDetailsProvider = FutureProvider.autoDispose.family<List<DailyI
   return repo.fetchInwardDetails(date: args.date, materialCode: args.code);
 });
 
-final departmentConsumptionReportProvider = FutureProvider.autoDispose.family<List<DepartmentConsumptionRow>, Map<String, dynamic>>((ref, params) async {
+final departmentConsumptionReportProvider = FutureProvider.autoDispose.family<List<DepartmentConsumptionRow>, ({DateTime from, DateTime to, String? department})>((ref, params) async {
   final repo = ref.watch(reportsRepositoryProvider);
-  final from = params['from'] as DateTime;
-  final to = params['to'] as DateTime;
-  final dept = params['department'] as String?;
-  return repo.fetchDepartmentConsumption(from, to, department: dept);
+  return repo.fetchDepartmentConsumption(params.from, params.to, department: params.department);
 });
 
-final murReportProvider = FutureProvider.autoDispose.family<List<MurReportRow>, Map<String, dynamic>>((ref, params) async {
+final murReportProvider = FutureProvider.autoDispose.family<List<MurReportRow>, ({DateTime start, DateTime end, String? category})>((ref, params) async {
   final repo = ref.watch(reportsRepositoryProvider);
-  final start = params['start'] as DateTime;
-  final end = params['end'] as DateTime;
-  final cat = params['category'] as String?;
-  return repo.fetchMurReport(startDate: start, endDate: end, category: cat);
+  return repo.fetchMurReport(startDate: params.start, endDate: params.end, category: params.category);
 });

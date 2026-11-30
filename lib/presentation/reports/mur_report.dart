@@ -27,11 +27,11 @@ class _MurReportState extends ConsumerState<MurReport> {
   @override
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(categoriesProvider);
-    final params = {
-      'start': _startDate,
-      'end': _endDate,
-      'category': _selectedCategory,
-    };
+    final params = (
+      start: _startDate,
+      end: _endDate,
+      category: _selectedCategory,
+    );
     final murAsync = ref.watch(murReportProvider(params));
 
     return Scaffold(
