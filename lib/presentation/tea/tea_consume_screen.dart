@@ -12,6 +12,7 @@ import '../../shared/widgets/confirmation_dialog.dart';
 import '../../shared/widgets/empty_state_widget.dart';
 import '../../shared/widgets/global_search_filter_bar.dart';
 import '../providers/tea_consumption_providers.dart';
+import '../reports/tea_for_drivers_report_screen.dart';
 import '../reports/tea_production_yield_report_screen.dart';
 import 'add_tea_consumption_screen.dart';
 
@@ -27,6 +28,7 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
   String _search = '';
   DateTime? _fromDate;
   DateTime? _toDate;
+  String _typeFilter = 'ALL'; // 'ALL', 'PRODUCTION', 'DRIVER'
 
   void _openAddEntryDialog(List<TeaTransferredMaterial> transferredMaterials, {bool isDriverPowder = false}) {
     final availableMaterials = transferredMaterials.where((m) => m.currentBalance > 0.0001).toList();
@@ -174,7 +176,7 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
 
             // Production Yield & Driver Powder Quick Actions
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
               child: Row(
                 children: [
                   Expanded(
@@ -188,7 +190,7 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                       },
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
@@ -197,12 +199,12 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.local_shipping_rounded, size: 15, color: Color(0xFFF59E0B)),
-                            const SizedBox(width: 5),
+                            const Icon(Icons.add_circle_outline_rounded, size: 14, color: Color(0xFFF59E0B)),
+                            const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                'Give Driver Powder',
-                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFFF59E0B)),
+                                'Give Driver Tea',
+                                style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.bold, color: const Color(0xFFF59E0B)),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -212,7 +214,42 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const TeaForDriversReportScreen()),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAB308).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFEAB308).withValues(alpha: 0.4)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.local_shipping_rounded, size: 14, color: Color(0xFFEAB308)),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Driver Report',
+                                style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.bold, color: const Color(0xFFEAB308)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: InkWell(
                       onTap: () {
@@ -223,7 +260,7 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                       },
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                         decoration: BoxDecoration(
                           color: const Color(0xFF06B6D4).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(10),
@@ -232,12 +269,12 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.fact_check_rounded, size: 15, color: Color(0xFF06B6D4)),
-                            const SizedBox(width: 5),
+                            const Icon(Icons.fact_check_rounded, size: 14, color: Color(0xFF06B6D4)),
+                            const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                'Production Yield',
-                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF06B6D4)),
+                                'Yield Report',
+                                style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.bold, color: const Color(0xFF06B6D4)),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -247,6 +284,20 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                       ),
                     ),
                   ),
+                ],
+              ),
+            ),
+
+            // Segment Filter Chips: All, Production, Driver Tea
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              child: Row(
+                children: [
+                  _buildTypeFilterChip('ALL', 'All Entries', Icons.list_alt_rounded),
+                  const SizedBox(width: 6),
+                  _buildTypeFilterChip('PRODUCTION', 'Production Work', Icons.factory_rounded),
+                  const SizedBox(width: 6),
+                  _buildTypeFilterChip('DRIVER', 'Driver Tea Only', Icons.local_shipping_rounded),
                 ],
               ),
             ),
@@ -266,26 +317,114 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                   ),
                 ),
                 data: (entries) {
-                  if (entries.isEmpty) {
-                    return const EmptyStateWidget(
-                      icon: Icons.inventory_2_outlined,
-                      title: 'No Consumption Records',
-                      message: 'Transferred materials taken for processing will appear here with daily night reconciliation.',
+                  final filtered = entries.where((item) {
+                    final isDriver = item.isDriverPowder || item.notes.toUpperCase().contains('DRIVER');
+                    if (_typeFilter == 'DRIVER') return isDriver;
+                    if (_typeFilter == 'PRODUCTION') return !isDriver;
+                    return true;
+                  }).toList();
+
+                  if (filtered.isEmpty) {
+                    return EmptyStateWidget(
+                      icon: _typeFilter == 'DRIVER' ? Icons.local_shipping_outlined : Icons.inventory_2_outlined,
+                      title: _typeFilter == 'DRIVER' ? 'No Driver Tea Records' : 'No Consumption Records',
+                      message: _typeFilter == 'DRIVER'
+                          ? 'No free CTC tea powder records given to drivers matching your current filters.'
+                          : 'Transferred materials taken for processing will appear here with daily night reconciliation.',
                     );
                   }
 
-                  return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 88),
-                    itemCount: entries.length,
-                    itemBuilder: (context, index) {
-                      final item = entries[index];
-                      return _buildLedgerCard(item);
-                    },
+                  final driverTotal = filtered.where((item) => item.isDriverPowder || item.notes.toUpperCase().contains('DRIVER')).fold<double>(0.0, (sum, it) => sum + it.consumedQty);
+
+                  return Column(
+                    children: [
+                      if (_typeFilter == 'DRIVER')
+                        Container(
+                          margin: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.info_outline_rounded, color: Color(0xFFF59E0B), size: 15),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Showing Driver Tea only: ${QuantityFormatter.formatClean(driverTotal)} KG across ${filtered.length} entries',
+                                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFFF59E0B)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 88),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, index) {
+                            final item = filtered[index];
+                            return _buildLedgerCard(item);
+                          },
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTypeFilterChip(String key, String label, IconData icon) {
+    final isSelected = _typeFilter == key;
+    final activeColor = key == 'DRIVER'
+        ? const Color(0xFFF59E0B)
+        : (key == 'PRODUCTION' ? const Color(0xFF06B6D4) : const Color(0xFF10B981));
+
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _typeFilter = key),
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          decoration: BoxDecoration(
+            color: isSelected ? activeColor.withValues(alpha: 0.2) : const Color(0xFF1E293B).withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected ? activeColor : const Color(0xFF334155),
+              width: isSelected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 13,
+                color: isSelected ? activeColor : AppColors.textMuted,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected ? Colors.white : AppColors.textMuted,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

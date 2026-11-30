@@ -11,6 +11,7 @@ import 'out_of_stock_report.dart';
 import 'purchase_return_report_screen.dart';
 import 'reorder_report.dart';
 import 'storage_report.dart';
+import 'tea_for_drivers_report_screen.dart';
 import 'tea_production_yield_report_screen.dart';
 import '../tea/tea_consume_screen.dart';
 
@@ -56,6 +57,12 @@ class ReportsHubScreen extends StatelessWidget {
         icon: Icons.inventory_2_rounded,
         color: const Color(0xFF10B981),
         screen: const TeaConsumeScreen(),
+      ),
+      _ReportDef(
+        title: 'Tea for Drivers',
+        icon: Icons.local_shipping_rounded,
+        color: const Color(0xFFF59E0B),
+        screen: const TeaForDriversReportScreen(),
       ),
       _ReportDef(
         title: 'Tea Production & Yield Reconciliation Report',

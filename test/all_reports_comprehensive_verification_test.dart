@@ -40,6 +40,7 @@ import 'package:mms_app/presentation/reports/out_of_stock_report.dart';
 import 'package:mms_app/presentation/reports/purchase_return_report_screen.dart';
 import 'package:mms_app/presentation/reports/reorder_report.dart';
 import 'package:mms_app/presentation/reports/storage_report.dart';
+import 'package:mms_app/presentation/reports/tea_for_drivers_report_screen.dart';
 import 'package:mms_app/presentation/reports/tea_production_yield_report_screen.dart';
 
 class MockConnectionService extends StateNotifier<ConnectionStatus> implements ConnectionService {
@@ -414,6 +415,7 @@ void main() {
         teaDepartmentSummaryProvider.overrideWith((ref) async => sampleTeaSummary),
         teaTransferredMaterialsProvider.overrideWith((ref) async => sampleTeaTransferred),
         teaConsumptionListProvider.overrideWith((ref, filter) async => sampleTeaConsumptions),
+        driverTeaReportProvider.overrideWith((ref, filter) async => sampleTeaConsumptions),
         chocolateOcrLedgerProvider.overrideWith((ref) async => sampleChocolateOcr),
         teaProductionYieldListProvider.overrideWith((ref) async => sampleTeaYield),
       ],
@@ -423,7 +425,7 @@ void main() {
     );
   }
 
-  group('ALL 18 REPORTS COMPREHENSIVE VERIFICATION & QUALITY AUDIT SUITE', () {
+  group('ALL 19 REPORTS COMPREHENSIVE VERIFICATION & QUALITY AUDIT SUITE', () {
     testWidgets('1. Daily Stock Report renders metrics, date picker, search, and category chips', (tester) async {
       await tester.pumpWidget(buildTestApp(const DailyStockLedgerReport()));
       await tester.pumpAndSettle();
@@ -583,6 +585,17 @@ void main() {
       expect(find.text('Tea Production & Yield Reconciliation'), findsOneWidget);
       expect(find.textContaining('LOT-CTC-2026'), findsOneWidget);
       expect(find.text('100.0%'), findsWidgets);
+    });
+
+    testWidgets('19. Tea for Drivers Report Screen renders KPI cards, driver records, and search/filters', (tester) async {
+      await tester.pumpWidget(buildTestApp(const TeaForDriversReportScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tea for Drivers'), findsOneWidget);
+      expect(find.text('Total Tea Given'), findsOneWidget);
+      expect(find.text('Total Times Given'), findsOneWidget);
+      expect(find.text('Average per Trip'), findsOneWidget);
+      expect(find.textContaining('CTC-BULK'), findsWidgets);
     });
   });
 }

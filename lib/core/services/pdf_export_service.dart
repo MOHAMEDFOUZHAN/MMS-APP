@@ -14,6 +14,7 @@ import '../../data/models/purchase_return_model.dart';
 import '../../data/models/owner_reporting_models.dart';
 import '../../data/models/owner_dashboard_model.dart';
 import '../../data/models/chocolate_ocr_ledger_model.dart';
+import '../../data/models/tea_consumption_model.dart';
 import '../../data/repositories/tea_consumption_repository.dart';
 import '../formatters/app_date_formatter.dart';
 import '../formatters/quantity_formatter.dart';
@@ -1274,6 +1275,117 @@ class PdfExportService {
     );
 
     final filename = 'Tea_Material_Received_Ledger_${DateTime.now().millisecondsSinceEpoch}.pdf';
+    await _outputPdf(pdf, filename, share: share, format: PdfPageFormat.a4);
+  }
+
+  /// =========================================================================
+  /// TEA FOR DRIVERS REPORT (FREE CTC TEA GIVEN TO TRANSPORT DRIVERS)
+  /// =========================================================================
+  static Future<void> printTeaForDriversReport(
+    List<TeaConsumptionModel> items, {
+    DateTime? fromDate,
+    DateTime? toDate,
+    bool share = false,
+  }) async {
+    final pdf = pw.Document();
+
+    final totalGivenKg = items.fold<double>(0.0, (sum, it) => sum + it.consumedQty);
+    final rangeText = (fromDate != null && toDate != null)
+        ? 'Period: ${AppDateFormatter.format(fromDate)} to ${AppDateFormatter.format(toDate)}'
+        : 'All-Time Record';
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        header: (context) => _buildReportHeader(
+          'TEA FOR DRIVERS REPORT',
+          subtitle: 'Free CTC Tea Allowance Given to Transport Drivers | $rangeText',
+        ),
+        build: (context) => [
+          pw.Container(
+            padding: const pw.EdgeInsets.all(10),
+            margin: const pw.EdgeInsets.only(bottom: 12),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.amber50,
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+              border: pw.Border.all(color: PdfColors.amber300, width: 1),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+              children: [
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('Total Tea Given', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text('${QuantityFormatter.formatClean(totalGivenKg)} KG',
+                        style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.amber900)),
+                  ],
+                ),
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('Total Driver Trips', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text('${items.length}',
+                        style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.blueGrey900)),
+                  ],
+                ),
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('Average per Trip', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text(
+                      items.isNotEmpty ? '${QuantityFormatter.formatClean(totalGivenKg / items.length)} KG' : '0 KG',
+                      style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.green900),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          pw.TableHelper.fromTextArray(
+            headers: ['#', 'Date', 'Material', 'Quantity', 'Driver Name', 'Notes & Reason'],
+            data: items.asMap().entries.map((entry) {
+              final idx = entry.key + 1;
+              final it = entry.value;
+              final driver = it.driverName.trim().isNotEmpty ? it.driverName : 'Driver';
+              final notes = it.notes.replaceAll(RegExp(r'^\[DRIVER POWDER\]\s*'), '').trim();
+              return [
+                '$idx',
+                AppDateFormatter.format(it.date),
+                '${it.description} (${it.materialCode})',
+                '${QuantityFormatter.formatClean(it.consumedQty)} ${it.unit.toUpperCase()}',
+                driver,
+                notes.isNotEmpty ? notes : 'Free Driver Powder Allowance',
+              ];
+            }).toList(),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8.8),
+            headerDecoration: const pw.BoxDecoration(color: _tableHeaderBg),
+            rowDecoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6))),
+            oddRowDecoration: const pw.BoxDecoration(
+              color: _tableZebraBg,
+              border: pw.Border(bottom: pw.BorderSide(color: _borderGrey, width: 0.6)),
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 8.5),
+            cellAlignment: pw.Alignment.centerLeft,
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.center,
+              2: pw.Alignment.centerLeft,
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.centerLeft,
+              5: pw.Alignment.centerLeft,
+            },
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6.0),
+          ),
+          pw.SizedBox(height: 16),
+          _buildSignatorySection(),
+        ],
+        footer: (context) => _buildFooter(context, 'Benchmark MMS | Tea For Drivers Report'),
+      ),
+    );
+
+    final filename = 'Tea_For_Drivers_${DateTime.now().millisecondsSinceEpoch}.pdf';
     await _outputPdf(pdf, filename, share: share, format: PdfPageFormat.a4);
   }
 

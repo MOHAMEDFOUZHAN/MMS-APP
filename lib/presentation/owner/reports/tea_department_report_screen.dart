@@ -12,6 +12,7 @@ import '../../../data/repositories/tea_consumption_repository.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../../shared/widgets/global_search_filter_bar.dart';
 import '../../providers/tea_consumption_providers.dart';
+import '../../reports/tea_for_drivers_report_screen.dart';
 
 class TeaDepartmentReportScreen extends ConsumerStatefulWidget {
   const TeaDepartmentReportScreen({super.key});
@@ -72,6 +73,16 @@ class _TeaDepartmentReportScreenState extends ConsumerState<TeaDepartmentReportS
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Tea for Drivers Report',
+            icon: const Icon(Icons.local_shipping_rounded, color: Color(0xFFF59E0B)),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const TeaForDriversReportScreen()),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Print Tea Executive Report (A4 PDF)',
             icon: const Icon(Icons.print_rounded, color: Color(0xFF10B981)),

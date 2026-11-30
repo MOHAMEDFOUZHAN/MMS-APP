@@ -320,6 +320,42 @@ class TeaConsumptionRepository {
     }
   }
 
+  /// Fetch strictly tea given to drivers (driver powder / tea allowance)
+  Future<List<TeaConsumptionModel>> fetchDriverTeaEntries({
+    DateTime? fromDate,
+    DateTime? toDate,
+    String? search,
+  }) async {
+    try {
+      var query = _client.from('tea_consumption_ledger').select('*');
+
+      query = query.or('is_driver_powder.eq.true,notes.ilike.%DRIVER%');
+
+      if (fromDate != null) {
+        query = query.gte('date', fromDate.toIso8601String().split('T')[0]);
+      }
+      if (toDate != null) {
+        query = query.lte('date', toDate.toIso8601String().split('T')[0]);
+      }
+      if (search != null && search.trim().isNotEmpty) {
+        final term = TextStandardizer.collapseSpaces(search);
+        query = query.or('material_code.ilike.%$term%,description.ilike.%$term%,driver_name.ilike.%$term%,notes.ilike.%$term%');
+      }
+
+      final response = await query
+          .order('date', ascending: false)
+          .order('created_at', ascending: false)
+          .order('id', ascending: false);
+
+      return (response as List<dynamic>)
+          .map((json) => TeaConsumptionModel.fromJson(json as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      debugPrint('Error fetching driver tea entries: $e');
+      throw AppException.from(e);
+    }
+  }
+
   /// Create a new material consumption record with authoritative backend validation
   Future<TeaConsumptionModel> createEntry(TeaConsumptionModel entry) async {
     try {

@@ -115,3 +115,48 @@ final teaMaterialReceivedListProvider = FutureProvider.family<List<TeaMaterialRe
   );
 });
 
+class DriverTeaFilter {
+  final String? search;
+  final DateTime? fromDate;
+  final DateTime? toDate;
+
+  const DriverTeaFilter({
+    this.search,
+    this.fromDate,
+    this.toDate,
+  });
+
+  DriverTeaFilter copyWith({
+    String? search,
+    DateTime? fromDate,
+    DateTime? toDate,
+  }) {
+    return DriverTeaFilter(
+      search: search ?? this.search,
+      fromDate: fromDate ?? this.fromDate,
+      toDate: toDate ?? this.toDate,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DriverTeaFilter &&
+          runtimeType == other.runtimeType &&
+          search == other.search &&
+          fromDate == other.fromDate &&
+          toDate == other.toDate;
+
+  @override
+  int get hashCode => Object.hash(search, fromDate, toDate);
+}
+
+final driverTeaReportProvider = FutureProvider.autoDispose.family<List<TeaConsumptionModel>, DriverTeaFilter>((ref, filter) async {
+  final repo = ref.watch(teaConsumptionRepositoryProvider);
+  return repo.fetchDriverTeaEntries(
+    fromDate: filter.fromDate,
+    toDate: filter.toDate,
+    search: filter.search,
+  );
+});
+
