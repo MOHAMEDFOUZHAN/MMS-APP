@@ -257,7 +257,7 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
                           ),
                           const SizedBox(width: 4),
                           _buildNavButton(
-                            label: 'Reorder Level',
+                            label: 'Reorder',
                             icon: Icons.low_priority_rounded,
                             isSelected: _currentSection == 3,
                             accentColor: const Color(0xFFF59E0B),
@@ -389,7 +389,7 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
                     NavigationDestination(
                       icon: Icon(Icons.low_priority_rounded),
                       selectedIcon: Icon(Icons.low_priority_rounded),
-                      label: 'Reorder Level',
+                      label: 'Reorder',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.event_busy_outlined),

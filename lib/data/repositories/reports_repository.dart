@@ -65,6 +65,8 @@ class ReportsRepository {
   Future<List<DailyLedgerRow>> fetchDailyStockLedger(DateTime date) async {
     try {
       final dateStr = date.toIso8601String().split('T')[0];
+      final todayStr = DateTime.now().toIso8601String().split('T')[0];
+      final isPastDate = dateStr.compareTo(todayStr) < 0;
 
       final materialsRes = await _client.from('materials').select();
       final purchasesRes = await _client
@@ -105,49 +107,94 @@ class ReportsRepository {
         returnInMap[code] = (returnInMap[code] ?? 0.0) + retQty;
       }
 
-      // Group materials by code
-      final rowsMap = <String, DailyLedgerRow>{};
+      // If viewing a historical date, roll back movements after dateStr to derive
+      // accurate Closing Stock for that date, then derive Opening Stock.
+      final netAfterMap = <String, double>{};
+      if (isPastDate) {
+        final purchasesAfterRes = await _client
+            .from('invoice_items')
+            .select('material, quantity, invoices!inner(date)')
+            .gt('invoices.date', dateStr);
+
+        final purchaseReturnsAfterRes = await _client
+            .from('purchase_return_items')
+            .select('material, returned_quantity, purchase_returns!inner(return_date)')
+            .gt('purchase_returns.return_date', dateStr);
+
+        final transfersAfterRes = await _client
+            .from('transfers')
+            .select('code, outward, return_units')
+            .gt('date', dateStr);
+
+        for (final p in purchasesAfterRes as List<dynamic>) {
+          final code = p['material']?.toString() ?? '';
+          final q = (p['quantity'] as num?)?.toDouble() ?? 0.0;
+          netAfterMap[code] = (netAfterMap[code] ?? 0.0) + q;
+        }
+        for (final pr in purchaseReturnsAfterRes as List<dynamic>) {
+          final code = pr['material']?.toString() ?? '';
+          final retQ = (pr['returned_quantity'] as num?)?.toDouble() ?? 0.0;
+          netAfterMap[code] = (netAfterMap[code] ?? 0.0) - retQ;
+        }
+        for (final t in transfersAfterRes as List<dynamic>) {
+          final code = t['code']?.toString() ?? '';
+          final outQty = (t['outward'] as num?)?.toDouble() ?? 0.0;
+          final retQty = (t['return_units'] as num?)?.toDouble() ?? 0.0;
+          netAfterMap[code] = (netAfterMap[code] ?? 0.0) - outQty + retQty;
+        }
+      }
+
+      // Aggregate materials by code first
+      final groupedMaterials = <String, ({String desc, String cat, String unit, double liveQty})>{};
       for (final m in materialsRes as List<dynamic>) {
         final code = m['material_code']?.toString() ?? '';
         final desc = m['description']?.toString() ?? '';
         final cat = m['category']?.toString() ?? 'General';
         final unit = m['unit']?.toString() ?? 'kg';
-        final openStock = (m['opening_stock'] as num?)?.toDouble() ?? 0.0;
         final currQty = (m['quantity'] as num?)?.toDouble() ?? 0.0;
 
-        if (rowsMap.containsKey(code)) {
-          final existing = rowsMap[code]!;
-          rowsMap[code] = DailyLedgerRow(
-            materialCode: code,
-            description: existing.description.isNotEmpty ? existing.description : desc,
-            category: existing.category.isNotEmpty && existing.category != 'General' ? existing.category : cat,
-            unit: unit,
-            openingStock: existing.openingStock + openStock,
-            purchased: existing.purchased,
-            transferOut: existing.transferOut,
-            returnIn: existing.returnIn,
-            closingStock: existing.closingStock + currQty,
+        if (groupedMaterials.containsKey(code)) {
+          final existing = groupedMaterials[code]!;
+          groupedMaterials[code] = (
+            desc: existing.desc.isNotEmpty ? existing.desc : desc,
+            cat: existing.cat.isNotEmpty && existing.cat != 'General' ? existing.cat : cat,
+            unit: existing.unit.isNotEmpty ? existing.unit : unit,
+            liveQty: existing.liveQty + currQty,
           );
         } else {
-          final pur = purchaseMap[code] ?? 0.0;
-          final tOut = transferOutMap[code] ?? 0.0;
-          final rIn = returnInMap[code] ?? 0.0;
-
-          rowsMap[code] = DailyLedgerRow(
-            materialCode: code,
-            description: desc,
-            category: cat,
-            unit: unit,
-            openingStock: openStock,
-            purchased: pur,
-            transferOut: tOut,
-            returnIn: rIn,
-            closingStock: currQty,
-          );
+          groupedMaterials[code] = (desc: desc, cat: cat, unit: unit, liveQty: currQty);
         }
       }
 
-      return rowsMap.values.toList()..sort((a, b) => a.materialCode.compareTo(b.materialCode));
+      double cleanZero(double v) => v.abs() < 0.0001 ? 0.0 : v;
+
+      final rows = groupedMaterials.entries.map((entry) {
+        final code = entry.key;
+        final info = entry.value;
+        final pur = purchaseMap[code] ?? 0.0;
+        final tOut = transferOutMap[code] ?? 0.0;
+        final rIn = returnInMap[code] ?? 0.0;
+        final netAfter = netAfterMap[code] ?? 0.0;
+
+        final closingStock = cleanZero(info.liveQty - netAfter);
+        // Opening + Inward - Outward + Returns = Closing  =>  Opening = Closing - Inward + Outward - Returns
+        final openingStock = cleanZero(closingStock - pur + tOut - rIn);
+
+        return DailyLedgerRow(
+          materialCode: code,
+          description: info.desc,
+          category: info.cat,
+          unit: info.unit,
+          openingStock: openingStock,
+          purchased: pur,
+          transferOut: tOut,
+          returnIn: rIn,
+          closingStock: closingStock,
+        );
+      }).toList()
+        ..sort((a, b) => a.materialCode.compareTo(b.materialCode));
+
+      return rows;
     } catch (e) {
       throw AppException.from(e);
     }

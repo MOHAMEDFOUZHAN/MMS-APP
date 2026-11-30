@@ -385,7 +385,7 @@ class _OwnerReorderScreenState extends ConsumerState<OwnerReorderScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Reorder Level',
+                              'Reorder',
                               style: GoogleFonts.inter(
                                 fontSize: isWide ? 17 : 15,
                                 fontWeight: FontWeight.bold,

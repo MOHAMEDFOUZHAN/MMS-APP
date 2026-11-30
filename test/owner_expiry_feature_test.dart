@@ -217,7 +217,7 @@ void main() {
       // Verify Desktop Nav Buttons
       expect(find.widgetWithText(InkWell, 'Live Stock'), findsOneWidget);
       expect(find.widgetWithText(InkWell, 'Out of Stock'), findsOneWidget);
-      expect(find.widgetWithText(InkWell, 'Reorder Level'), findsOneWidget);
+      expect(find.widgetWithText(InkWell, 'Reorder'), findsOneWidget);
       expect(find.widgetWithText(InkWell, 'Expiry List'), findsOneWidget);
 
       // Verify Expiry List Screen is active

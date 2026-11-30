@@ -240,7 +240,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify Title
-      expect(find.text('Reorder Level'), findsOneWidget);
+      expect(find.text('Reorder'), findsOneWidget);
 
       // Verify Print and Share buttons exist
       expect(find.byIcon(Icons.print_rounded), findsOneWidget);
@@ -301,7 +301,7 @@ void main() {
       expect(find.widgetWithText(InkWell, 'Live Stock'), findsOneWidget);
       expect(find.widgetWithText(InkWell, 'Daily Stock'), findsOneWidget);
       expect(find.widgetWithText(InkWell, 'Out of Stock'), findsOneWidget);
-      expect(find.widgetWithText(InkWell, 'Reorder Level'), findsOneWidget);
+      expect(find.widgetWithText(InkWell, 'Reorder'), findsOneWidget);
       expect(find.widgetWithText(InkWell, 'Expiry List'), findsOneWidget);
 
       // Separate operational department menus must NOT exist in the Management Portal
@@ -322,8 +322,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(OwnerOutOfStockScreen), findsOneWidget);
 
-      await tester.ensureVisible(find.widgetWithText(InkWell, 'Reorder Level'));
-      await tester.tap(find.widgetWithText(InkWell, 'Reorder Level'));
+      await tester.ensureVisible(find.widgetWithText(InkWell, 'Reorder'));
+      await tester.tap(find.widgetWithText(InkWell, 'Reorder'));
       await tester.pumpAndSettle();
       expect(find.byType(OwnerReorderScreen), findsOneWidget);
     });

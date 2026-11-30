@@ -507,7 +507,7 @@ void main() {
       expect(find.text('Live Stock'), findsWidgets);
       expect(find.text('Daily Stock'), findsWidgets);
       expect(find.text('Out of Stock'), findsWidgets);
-      expect(find.text('Reorder Level'), findsWidgets);
+      expect(find.text('Reorder'), findsWidgets);
       expect(find.text('Expiry List'), findsWidgets);
     });
 
@@ -528,7 +528,7 @@ void main() {
       expect(find.text('Live Stock'), findsWidgets);
       expect(find.text('Daily Stock'), findsWidgets);
       expect(find.text('Out of Stock'), findsWidgets);
-      expect(find.text('Reorder Level'), findsWidgets);
+      expect(find.text('Reorder'), findsWidgets);
       expect(find.text('Expiry List'), findsWidgets);
     });
   });
