@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/formatters/app_date_formatter.dart';
 import '../../../core/formatters/quantity_formatter.dart';
+import '../../../core/services/pdf_export_service.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../../../data/models/tea_consumption_model.dart';
 import '../../../data/repositories/tea_consumption_repository.dart';
@@ -70,6 +71,36 @@ class _TeaDepartmentReportScreenState extends ConsumerState<TeaDepartmentReportS
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Print Tea Executive Report (A4 PDF)',
+            icon: const Icon(Icons.print_rounded, color: Color(0xFF10B981)),
+            onPressed: () {
+              final materials = materialsAsync.valueOrNull ?? [];
+              if (materials.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No tea materials to print.')),
+                );
+                return;
+              }
+              PdfExportService.printTeaDepartmentExecutiveReport(materials);
+            },
+          ),
+          IconButton(
+            tooltip: 'Share Report PDF',
+            icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8)),
+            onPressed: () {
+              final materials = materialsAsync.valueOrNull ?? [];
+              if (materials.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No tea materials to share.')),
+                );
+                return;
+              }
+              PdfExportService.printTeaDepartmentExecutiveReport(materials, share: true);
+            },
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: const Color(0xFF10B981),

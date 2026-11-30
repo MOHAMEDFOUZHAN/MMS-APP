@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/formatters/quantity_formatter.dart';
+import '../../../core/services/pdf_export_service.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../../providers/owner_providers.dart';
 import '../../providers/tea_consumption_providers.dart';
@@ -36,6 +37,36 @@ class OverallExecutiveReportScreen extends ConsumerWidget {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Print Operations Report (A4 PDF)',
+            icon: const Icon(Icons.print_rounded, color: Color(0xFF6366F1)),
+            onPressed: () {
+              final summary = ownerDashboardAsync.valueOrNull;
+              if (summary == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Operations summary still loading.')),
+                );
+                return;
+              }
+              PdfExportService.printExecutiveOverallReport(summary);
+            },
+          ),
+          IconButton(
+            tooltip: 'Share Report PDF',
+            icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8)),
+            onPressed: () {
+              final summary = ownerDashboardAsync.valueOrNull;
+              if (summary == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Operations summary still loading.')),
+                );
+                return;
+              }
+              PdfExportService.printExecutiveOverallReport(summary, share: true);
+            },
+          ),
+        ],
       ),
       body: AmbientBackground(
         child: ownerDashboardAsync.when(

@@ -742,13 +742,6 @@ class ChocolateProductVocabularyService {
   /// Safety check: Ensures two mutually exclusive nut, base, flavor, or numeric types do NOT falsely match.
   /// Protects similar product names per Section 4.
   static bool _hasConflictingKeyterms(List<String> t1, List<String> t2) {
-    // Category 1: Mutually exclusive chocolate bases (unless product is a hybrid like WHITE HEART MILK CHOCOLATE)
-    const baseGroups = [
-      {'dark', 'black'},
-      {'milk'},
-      {'white', 'safed', 'vite'},
-    ];
-
     final hasDark1 = t1.contains('dark') || t1.contains('black');
     final hasMilk1 = t1.contains('milk');
     final hasWhite1 = t1.contains('white') || t1.contains('safed') || t1.contains('vite');

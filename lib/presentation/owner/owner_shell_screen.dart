@@ -5,6 +5,7 @@ import '../../core/config/supabase_config.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/app_update_service.dart';
 import '../providers/owner_providers.dart';
+import '../reports/daily_stock_ledger_report.dart';
 import 'owner_login_screen.dart';
 import 'sections/owner_live_stock_screen.dart';
 import 'sections/owner_out_of_stock_screen.dart';
@@ -12,13 +13,14 @@ import 'sections/owner_reorder_screen.dart';
 import 'sections/owner_expiry_list_screen.dart';
 
 /// Management Login Portal Shell
-/// Exactly 4 Pages:
-/// 1. Live Stock (all materials in one unified single page)
-/// 2. Out of Stock (strictly zero-stock materials across the business)
-/// 3. Reorder Level (materials needing replenishment with reorder level edit capability)
-/// 4. Expiry List (materials/products with tracked expiry dates and alert settings)
+/// Exactly 5 Pages:
+/// 1. Live Stock (all materials in one unified single page with dynamic category filtering)
+/// 2. Daily Stock (daily stock ledger report with date picker, category filter, invoices, print & share)
+/// 3. Out of Stock (strictly zero-stock materials across the business)
+/// 4. Reorder Level (materials needing replenishment with reorder level edit capability)
+/// 5. Expiry List (materials/products with tracked expiry dates and alert settings)
 class OwnerShellScreen extends ConsumerStatefulWidget {
-  final int initialSection; // 0 = Live Stock, 1 = Out of Stock, 2 = Reorder Level, 3 = Expiry List
+  final int initialSection; // 0 = Live Stock, 1 = Daily Stock, 2 = Out of Stock, 3 = Reorder Level, 4 = Expiry List
 
   const OwnerShellScreen({
     super.key,
@@ -30,12 +32,12 @@ class OwnerShellScreen extends ConsumerStatefulWidget {
 }
 
 class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
-  late int _currentSection; // 0 = Live Stock, 1 = Out of Stock, 2 = Reorder Level, 3 = Expiry List
+  late int _currentSection; // 0 = Live Stock, 1 = Daily Stock, 2 = Out of Stock, 3 = Reorder Level, 4 = Expiry List
 
   @override
   void initState() {
     super.initState();
-    _currentSection = widget.initialSection.clamp(0, 3);
+    _currentSection = widget.initialSection.clamp(0, 4);
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!SupabaseConfig.isInitialized) return;
@@ -161,15 +163,15 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
                 const SizedBox(width: 8),
 
                 // App Title & Role
-                Expanded(
-                  child: Column(
+                if (isWide)
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
                         'Benchmark MMS',
                         style: GoogleFonts.inter(
-                          fontSize: isWide ? 14 : 12,
+                          fontSize: 14,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                           letterSpacing: 0.3,
@@ -180,7 +182,7 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
                       Text(
                         'Management Portal',
                         style: GoogleFonts.inter(
-                          fontSize: isWide ? 10 : 9,
+                          fontSize: 10,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFFF59E0B),
                         ),
@@ -188,43 +190,90 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
+                  )
+                else
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Benchmark MMS',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                            letterSpacing: 0.3,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          'Management Portal',
+                          style: GoogleFonts.inter(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFFF59E0B),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
 
                 const SizedBox(width: 8),
 
                 // Desktop / Tablet Navigation Buttons
                 if (isWide) ...[
-                  _buildNavButton(
-                    label: 'Live Stock',
-                    icon: Icons.inventory_2_rounded,
-                    isSelected: _currentSection == 0,
-                    accentColor: const Color(0xFF10B981),
-                    onTap: () => setState(() => _currentSection = 0),
-                  ),
-                  const SizedBox(width: 4),
-                  _buildNavButton(
-                    label: 'Out of Stock',
-                    icon: Icons.remove_shopping_cart_rounded,
-                    isSelected: _currentSection == 1,
-                    accentColor: const Color(0xFFEF4444),
-                    onTap: () => setState(() => _currentSection = 1),
-                  ),
-                  const SizedBox(width: 4),
-                  _buildNavButton(
-                    label: 'Reorder Level',
-                    icon: Icons.low_priority_rounded,
-                    isSelected: _currentSection == 2,
-                    accentColor: const Color(0xFFF59E0B),
-                    onTap: () => setState(() => _currentSection = 2),
-                  ),
-                  const SizedBox(width: 4),
-                  _buildNavButton(
-                    label: 'Expiry List',
-                    icon: Icons.event_busy_rounded,
-                    isSelected: _currentSection == 3,
-                    accentColor: const Color(0xFFF97316),
-                    onTap: () => setState(() => _currentSection = 3),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildNavButton(
+                            label: 'Live Stock',
+                            icon: Icons.inventory_2_rounded,
+                            isSelected: _currentSection == 0,
+                            accentColor: const Color(0xFF10B981),
+                            onTap: () => setState(() => _currentSection = 0),
+                          ),
+                          const SizedBox(width: 4),
+                          _buildNavButton(
+                            label: 'Daily Stock',
+                            icon: Icons.calendar_view_day_rounded,
+                            isSelected: _currentSection == 1,
+                            accentColor: const Color(0xFF06B6D4),
+                            onTap: () => setState(() => _currentSection = 1),
+                          ),
+                          const SizedBox(width: 4),
+                          _buildNavButton(
+                            label: 'Out of Stock',
+                            icon: Icons.remove_shopping_cart_rounded,
+                            isSelected: _currentSection == 2,
+                            accentColor: const Color(0xFFEF4444),
+                            onTap: () => setState(() => _currentSection = 2),
+                          ),
+                          const SizedBox(width: 4),
+                          _buildNavButton(
+                            label: 'Reorder Level',
+                            icon: Icons.low_priority_rounded,
+                            isSelected: _currentSection == 3,
+                            accentColor: const Color(0xFFF59E0B),
+                            onTap: () => setState(() => _currentSection = 3),
+                          ),
+                          const SizedBox(width: 4),
+                          _buildNavButton(
+                            label: 'Expiry List',
+                            icon: Icons.event_busy_rounded,
+                            isSelected: _currentSection == 4,
+                            accentColor: const Color(0xFFF97316),
+                            onTap: () => setState(() => _currentSection = 4),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 6),
                 ],
@@ -278,11 +327,12 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
         ),
       ),
 
-      // IndexedStack preserves state and scroll positions of the 4 pages
+      // IndexedStack preserves state and scroll positions of the 5 pages
       body: IndexedStack(
         index: _currentSection,
         children: const [
           OwnerLiveStockScreen(),
+          DailyStockLedgerReport(isEmbedded: true),
           OwnerOutOfStockScreen(),
           OwnerReorderScreen(),
           OwnerExpiryListScreen(),
@@ -327,6 +377,11 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
                       label: 'Live Stock',
                     ),
                     NavigationDestination(
+                      icon: Icon(Icons.calendar_view_day_outlined),
+                      selectedIcon: Icon(Icons.calendar_view_day_rounded),
+                      label: 'Daily Stock',
+                    ),
+                    NavigationDestination(
                       icon: Icon(Icons.remove_shopping_cart_outlined),
                       selectedIcon: Icon(Icons.remove_shopping_cart_rounded),
                       label: 'Out of Stock',
@@ -353,10 +408,12 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
       case 0:
         return const Color(0xFF10B981);
       case 1:
-        return const Color(0xFFEF4444);
+        return const Color(0xFF06B6D4);
       case 2:
-        return const Color(0xFFF59E0B);
+        return const Color(0xFFEF4444);
       case 3:
+        return const Color(0xFFF59E0B);
+      case 4:
         return const Color(0xFFF97316);
       default:
         return const Color(0xFFF59E0B);
@@ -374,7 +431,7 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
         decoration: BoxDecoration(
           color: isSelected ? accentColor.withValues(alpha: 0.18) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
@@ -387,14 +444,14 @@ class _OwnerShellScreenState extends ConsumerState<OwnerShellScreen> {
           children: [
             Icon(
               icon,
-              size: 16,
+              size: 15,
               color: isSelected ? accentColor : const Color(0xFF94A3B8),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             Text(
               label,
               style: GoogleFonts.inter(
-                fontSize: 12,
+                fontSize: 11.5,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected ? Colors.white : const Color(0xFF94A3B8),
               ),

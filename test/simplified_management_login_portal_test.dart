@@ -3,14 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mms_app/data/models/inventory_settings_model.dart';
 import 'package:mms_app/data/models/owner_reporting_models.dart';
-import 'package:mms_app/presentation/auth/login_screen.dart';
+import 'package:mms_app/data/models/report_models.dart';
 import 'package:mms_app/presentation/owner/owner_login_screen.dart';
 import 'package:mms_app/presentation/owner/owner_shell_screen.dart';
 import 'package:mms_app/presentation/owner/sections/owner_live_stock_screen.dart';
 import 'package:mms_app/presentation/owner/sections/owner_out_of_stock_screen.dart';
 import 'package:mms_app/presentation/owner/sections/owner_reorder_screen.dart';
+import 'package:mms_app/presentation/providers/app_providers.dart';
 import 'package:mms_app/presentation/providers/inventory_settings_provider.dart';
 import 'package:mms_app/presentation/providers/owner_providers.dart';
+import 'package:mms_app/presentation/reports/daily_stock_ledger_report.dart';
 
 void main() {
   final sampleLiveStock = [
@@ -125,6 +127,7 @@ void main() {
         ownerOutOfStockReportProvider.overrideWith((ref, arg) => Future.value(sampleOutOfStock)),
         ownerReorderReportProvider.overrideWith((ref, arg) => Future.value(sampleReorder)),
         ownerExpiryReportProvider.overrideWith((ref, arg) => Future.value([])),
+        dailyLedgerReportProvider.overrideWith((ref, date) => Future.value(<DailyLedgerRow>[])),
         inventorySettingsProvider.overrideWith((ref) => FakeTestInventorySettingsNotifier(
               const InventorySettingsModel(
                 invoiceMaterialExpiryAlertDays: 30,
@@ -169,10 +172,32 @@ void main() {
       // Verify Search box exists
       expect(find.byType(TextField), findsOneWidget);
 
+      // Verify Category Dropdown exists
+      expect(find.byType(DropdownButton<String>), findsOneWidget);
+      expect(find.text('All Categories (ALL)'), findsOneWidget);
+
+      // Verify Print and Share buttons exist
+      expect(find.byIcon(Icons.print_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.share_rounded), findsOneWidget);
+
       // Test Search box filtering
       await tester.enterText(find.byType(TextField), 'DOOMNI');
       await tester.pumpAndSettle();
       expect(find.text('DOOMNI- ASSAM TEA'), findsOneWidget);
+      expect(find.text('FRESH CREAM'), findsNothing);
+
+      // Clear search box
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+
+      // Test Category Dropdown filtering: choose 'TEA'
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('TEA').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('DOOMNI- ASSAM TEA'), findsOneWidget);
+      expect(find.text('COCOA POWDER 25KG'), findsNothing);
       expect(find.text('FRESH CREAM'), findsNothing);
     });
 
@@ -186,6 +211,10 @@ void main() {
 
       // Verify Title
       expect(find.text('Out of Stock'), findsOneWidget);
+
+      // Verify Print and Share buttons exist
+      expect(find.byIcon(Icons.print_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.share_rounded), findsOneWidget);
 
       // Verify Headers: strictly CODE, DESCRIPTION, QTY
       expect(find.text('CODE'), findsOneWidget);
@@ -212,6 +241,10 @@ void main() {
 
       // Verify Title
       expect(find.text('Reorder Level'), findsOneWidget);
+
+      // Verify Print and Share buttons exist
+      expect(find.byIcon(Icons.print_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.share_rounded), findsOneWidget);
 
       // Verify Headers: CODE, DESCRIPTION, CURRENT QTY, REORDER LEVEL
       expect(find.text('CODE'), findsOneWidget);
@@ -252,7 +285,7 @@ void main() {
       expect(find.text('Edit Reorder Level'), findsNothing);
     });
 
-    testWidgets('4. Navigation Shell has exactly the 4 main pages without department menus', (tester) async {
+    testWidgets('4. Navigation Shell has exactly the 5 main pages without department menus', (tester) async {
       tester.view.physicalSize = const Size(1024, 768);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -264,8 +297,9 @@ void main() {
       expect(find.text('Benchmark MMS'), findsOneWidget);
       expect(find.text('Management Portal'), findsOneWidget);
 
-      // Exactly 4 Navigation Buttons
+      // Exactly 5 Navigation Buttons
       expect(find.widgetWithText(InkWell, 'Live Stock'), findsOneWidget);
+      expect(find.widgetWithText(InkWell, 'Daily Stock'), findsOneWidget);
       expect(find.widgetWithText(InkWell, 'Out of Stock'), findsOneWidget);
       expect(find.widgetWithText(InkWell, 'Reorder Level'), findsOneWidget);
       expect(find.widgetWithText(InkWell, 'Expiry List'), findsOneWidget);
@@ -276,11 +310,19 @@ void main() {
       expect(find.text('Chocolate Section'), findsNothing);
       expect(find.text('Dashboard'), findsNothing);
 
+      // Switching to Daily Stock
+      await tester.ensureVisible(find.widgetWithText(InkWell, 'Daily Stock'));
+      await tester.tap(find.widgetWithText(InkWell, 'Daily Stock'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DailyStockLedgerReport), findsOneWidget);
+
       // Switching pages
+      await tester.ensureVisible(find.widgetWithText(InkWell, 'Out of Stock'));
       await tester.tap(find.widgetWithText(InkWell, 'Out of Stock'));
       await tester.pumpAndSettle();
       expect(find.byType(OwnerOutOfStockScreen), findsOneWidget);
 
+      await tester.ensureVisible(find.widgetWithText(InkWell, 'Reorder Level'));
       await tester.tap(find.widgetWithText(InkWell, 'Reorder Level'));
       await tester.pumpAndSettle();
       expect(find.byType(OwnerReorderScreen), findsOneWidget);

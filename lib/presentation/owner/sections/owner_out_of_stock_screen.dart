@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/services/pdf_export_service.dart';
 import '../../../data/models/owner_reporting_models.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../providers/owner_providers.dart';
@@ -95,6 +96,50 @@ class _OwnerOutOfStockScreenState extends ConsumerState<OwnerOutOfStockScreen> {
                             ),
                           ],
                         ),
+                      ),
+                      // Print Report Button
+                      IconButton(
+                        tooltip: 'Print Out of Stock (A4 PDF)',
+                        icon: const Icon(Icons.print_rounded, color: Color(0xFFEF4444)),
+                        onPressed: () {
+                          final list = outOfStockAsync.valueOrNull ?? [];
+                          final filtered = _searchQuery.isEmpty
+                              ? list
+                              : list.where((m) {
+                                  final q = _searchQuery.toLowerCase();
+                                  return m.materialCode.toLowerCase().contains(q) ||
+                                      m.description.toLowerCase().contains(q);
+                                }).toList();
+                          if (filtered.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('No out-of-stock items to print.')),
+                            );
+                            return;
+                          }
+                          PdfExportService.printOwnerOutOfStockReport(filtered);
+                        },
+                      ),
+                      // Share Report Button
+                      IconButton(
+                        tooltip: 'Share Out of Stock PDF',
+                        icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8)),
+                        onPressed: () {
+                          final list = outOfStockAsync.valueOrNull ?? [];
+                          final filtered = _searchQuery.isEmpty
+                              ? list
+                              : list.where((m) {
+                                  final q = _searchQuery.toLowerCase();
+                                  return m.materialCode.toLowerCase().contains(q) ||
+                                      m.description.toLowerCase().contains(q);
+                                }).toList();
+                          if (filtered.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('No out-of-stock items to share.')),
+                            );
+                            return;
+                          }
+                          PdfExportService.printOwnerOutOfStockReport(filtered, share: true);
+                        },
                       ),
                       IconButton(
                         tooltip: 'Refresh Out of Stock',

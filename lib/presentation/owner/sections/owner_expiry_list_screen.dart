@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../core/services/pdf_export_service.dart';
 import '../../../data/models/owner_reporting_models.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../providers/inventory_settings_provider.dart';
@@ -194,6 +195,36 @@ class _OwnerExpiryListScreenState extends ConsumerState<OwnerExpiryListScreen> {
                             ),
                           ],
                         ),
+                      ),
+                      // Print Report Button
+                      IconButton(
+                        tooltip: 'Print Expiry Report (A4 PDF)',
+                        icon: const Icon(Icons.print_rounded, color: Color(0xFFF97316)),
+                        onPressed: () {
+                          final list = expiryListAsync.valueOrNull ?? [];
+                          if (list.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('No expiry items to print.')),
+                            );
+                            return;
+                          }
+                          PdfExportService.printOwnerExpiryReport(list, daysWindow: _filterByAlertWindow ? alertDays : null);
+                        },
+                      ),
+                      // Share Report Button
+                      IconButton(
+                        tooltip: 'Share Expiry Report PDF',
+                        icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8)),
+                        onPressed: () {
+                          final list = expiryListAsync.valueOrNull ?? [];
+                          if (list.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('No expiry items to share.')),
+                            );
+                            return;
+                          }
+                          PdfExportService.printOwnerExpiryReport(list, daysWindow: _filterByAlertWindow ? alertDays : null, share: true);
+                        },
                       ),
                       IconButton(
                         tooltip: 'Refresh Expiry List',

@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/formatters/quantity_formatter.dart';
+import '../../../core/services/pdf_export_service.dart';
 import '../../../data/models/owner_reporting_models.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
+import '../../providers/app_providers.dart';
 import '../../providers/owner_providers.dart';
 
 /// Page One — Live Stock
 /// Unified read-only stock monitoring portal displaying all materials in one single page.
-/// Columns: Code, Description, Current Stock, Unit.
+/// Columns: Code, Description, Category, Current Stock, Unit.
 class OwnerLiveStockScreen extends ConsumerStatefulWidget {
   const OwnerLiveStockScreen({super.key});
 
@@ -19,6 +21,7 @@ class OwnerLiveStockScreen extends ConsumerStatefulWidget {
 class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
+  String _selectedCategory = 'ALL';
 
   @override
   void dispose() {
@@ -26,18 +29,58 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
     super.dispose();
   }
 
+  List<String> _extractCategories(List<OwnerAdminLiveStockItem> materials, List<String> dbCategories) {
+    final categorySet = <String>{'ALL'};
+    for (final c in dbCategories) {
+      if (c.trim().isNotEmpty) categorySet.add(c.trim().toUpperCase());
+    }
+    for (final m in materials) {
+      if (m.category.trim().isNotEmpty) categorySet.add(m.category.trim().toUpperCase());
+    }
+    return categorySet.toList()..sort((a, b) {
+      if (a == 'ALL') return -1;
+      if (b == 'ALL') return 1;
+      return a.compareTo(b);
+    });
+  }
+
+  List<OwnerAdminLiveStockItem> _filterMaterials(
+    List<OwnerAdminLiveStockItem> list,
+    String selectedCategory,
+    String searchQuery,
+  ) {
+    return list.where((m) {
+      if (selectedCategory != 'ALL') {
+        if (m.category.trim().toUpperCase() != selectedCategory.trim().toUpperCase()) {
+          return false;
+        }
+      }
+      if (searchQuery.isNotEmpty) {
+        final q = searchQuery.toLowerCase();
+        final code = m.materialCode.toLowerCase();
+        final desc = m.description.toLowerCase();
+        final cat = m.category.toLowerCase();
+        return code.contains(q) || desc.contains(q) || cat.contains(q);
+      }
+      return true;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isWide = screenWidth >= 640;
     final liveStockAsync = ref.watch(ownerLiveStockProvider(_searchQuery.isEmpty ? null : _searchQuery));
+    final dbCategories = ref.watch(categoriesProvider).valueOrNull ?? [];
+    final currentMaterials = liveStockAsync.valueOrNull ?? [];
+    final categoryList = _extractCategories(currentMaterials, dbCategories);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0B0F19),
       body: SafeArea(
         child: Column(
           children: [
-            // Top Header & Search Bar
+            // Top Header & Search / Category Filter Bar
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: const BoxDecoration(
@@ -83,6 +126,37 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
                           ],
                         ),
                       ),
+                      // Print Report Button
+                      IconButton(
+                        tooltip: 'Print Live Stock (A4 PDF)',
+                        icon: const Icon(Icons.print_rounded, color: Color(0xFF10B981)),
+                        onPressed: () {
+                          final list = _filterMaterials(currentMaterials, _selectedCategory, _searchQuery);
+                          if (list.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('No stock items to print.')),
+                            );
+                            return;
+                          }
+                          PdfExportService.printLiveStockReport(list, category: _selectedCategory);
+                        },
+                      ),
+                      // Share Report Button
+                      IconButton(
+                        tooltip: 'Share Live Stock PDF',
+                        icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8)),
+                        onPressed: () {
+                          final list = _filterMaterials(currentMaterials, _selectedCategory, _searchQuery);
+                          if (list.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('No stock items to share.')),
+                            );
+                            return;
+                          }
+                          PdfExportService.printLiveStockReport(list, category: _selectedCategory, share: true);
+                        },
+                      ),
+                      // Refresh Button
                       IconButton(
                         tooltip: 'Refresh Stock',
                         icon: const Icon(Icons.refresh_rounded, color: Color(0xFFF59E0B)),
@@ -92,36 +166,28 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
                   ),
                   const SizedBox(height: 10),
 
-                  // Simple Search Box
-                  Container(
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF334155)),
-                    ),
-                    child: TextField(
-                      controller: _searchController,
-                      style: GoogleFonts.inter(fontSize: 13, color: Colors.white),
-                      decoration: InputDecoration(
-                        hintText: 'Search by material code or description...',
-                        hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() => _searchQuery = '');
-                                },
-                              )
-                            : null,
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                    ),
-                  ),
+                  // Search Box & Category Filter Dropdown
+                  if (isWide)
+                    Row(
+                      children: [
+                        // Search Box
+                        Expanded(
+                          flex: 5,
+                          child: _buildSearchBox(),
+                        ),
+                        const SizedBox(width: 10),
+                        // Category Dropdown
+                        Expanded(
+                          flex: 4,
+                          child: _buildCategoryDropdown(categoryList),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    _buildSearchBox(),
+                    const SizedBox(height: 8),
+                    _buildCategoryDropdown(categoryList),
+                  ],
                 ],
               ),
             ),
@@ -142,23 +208,16 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
                   ),
                 ),
                 data: (materials) {
-                  // Client-side search filtering
-                  final filtered = _searchQuery.isEmpty
-                      ? materials
-                      : materials.where((m) {
-                          final q = _searchQuery.toLowerCase();
-                          return m.materialCode.toLowerCase().contains(q) ||
-                              m.description.toLowerCase().contains(q);
-                        }).toList();
+                  final filtered = _filterMaterials(materials, _selectedCategory, _searchQuery);
 
                   if (filtered.isEmpty) {
                     return Center(
                       child: EmptyStateWidget(
                         icon: Icons.search_off_rounded,
                         title: 'No materials found',
-                        message: _searchQuery.isEmpty
+                        message: _searchQuery.isEmpty && _selectedCategory == 'ALL'
                             ? 'No stock records available.'
-                            : 'No materials match "$_searchQuery".',
+                            : 'No materials match the selected filters.',
                       ),
                     );
                   }
@@ -180,7 +239,9 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
                             children: [
                               Flexible(
                                 child: Text(
-                                  'Showing ${filtered.length} materials',
+                                  _selectedCategory == 'ALL'
+                                      ? 'Showing ${filtered.length} materials (All Categories)'
+                                      : 'Showing ${filtered.length} materials (Category: $_selectedCategory)',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
@@ -238,6 +299,98 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
     );
   }
 
+  Widget _buildSearchBox() {
+    return Container(
+      height: 42,
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFF334155)),
+      ),
+      child: TextField(
+        controller: _searchController,
+        style: GoogleFonts.inter(fontSize: 13, color: Colors.white),
+        decoration: InputDecoration(
+          hintText: 'Search by material code, description, or category...',
+          hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+          prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        ),
+        onChanged: (val) => setState(() => _searchQuery = val.trim()),
+      ),
+    );
+  }
+
+  Widget _buildCategoryDropdown(List<String> categoryList) {
+    final effectiveValue = categoryList.contains(_selectedCategory) ? _selectedCategory : 'ALL';
+
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: _selectedCategory != 'ALL'
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.8)
+              : const Color(0xFF334155),
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: effectiveValue,
+          dropdownColor: const Color(0xFF0F172A),
+          icon: const Icon(Icons.arrow_drop_down_rounded, color: Color(0xFFF59E0B)),
+          style: GoogleFonts.inter(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
+          isExpanded: true,
+          items: categoryList.map((cat) {
+            final isAll = cat == 'ALL';
+            final display = isAll ? 'All Categories (ALL)' : cat;
+            return DropdownMenuItem<String>(
+              value: cat,
+              child: Row(
+                children: [
+                  Icon(
+                    isAll ? Icons.apps_rounded : Icons.category_rounded,
+                    size: 15,
+                    color: isAll ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      display,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: isAll ? FontWeight.bold : FontWeight.w500,
+                        color: Colors.white,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+          onChanged: (newVal) {
+            if (newVal != null) {
+              setState(() => _selectedCategory = newVal);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildTableHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -267,6 +420,19 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
             flex: 4,
             child: Text(
               'DESCRIPTION',
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF94A3B8),
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 110,
+            child: Text(
+              'CATEGORY',
               style: GoogleFonts.inter(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -366,6 +532,30 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
           ),
           const SizedBox(width: 10),
 
+          // Category Badge
+          SizedBox(
+            width: 110,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: const Color(0xFF334155)),
+              ),
+              child: Text(
+                item.category.toUpperCase(),
+                style: GoogleFonts.inter(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF38BDF8),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+
           // Current Stock
           Expanded(
             flex: 3,
@@ -450,7 +640,7 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Row 1: Code + Description + Unit
+          // Row 1: Code + Category + Description + Unit
           Row(
             children: [
               Container(
@@ -466,6 +656,23 @@ class _OwnerLiveStockScreenState extends ConsumerState<OwnerLiveStockScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFFF59E0B),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: const Color(0xFF0284C7).withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  item.category.toUpperCase(),
+                  style: GoogleFonts.inter(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF38BDF8),
                   ),
                 ),
               ),

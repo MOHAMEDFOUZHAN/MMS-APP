@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/formatters/quantity_formatter.dart';
+import '../../../core/services/pdf_export_service.dart';
 import '../../../core/theme/glass_widgets.dart';
+import '../../../data/models/owner_reporting_models.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../../shared/widgets/search_bar_widget.dart';
 import '../../providers/inventory_settings_provider.dart';
@@ -51,6 +53,72 @@ class _OwnerExpiringReportScreenState extends ConsumerState<OwnerExpiringReportS
           style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.print_rounded, color: Color(0xFFF97316)),
+            tooltip: 'Print Expiring Report (A4 PDF)',
+            onPressed: () {
+              final summary = summaryAsync.valueOrNull;
+              if (summary == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Expiry data still loading.')),
+                );
+                return;
+              }
+              final invList = summary.expiryMonitor.invoiceMaterials;
+              final list = invList.map((it) {
+                return OwnerExpiryListItem(
+                  materialCode: it['material_code']?.toString() ?? '',
+                  description: it['description']?.toString() ?? '',
+                  batchOrLot: it['batch_or_lot']?.toString() ?? it['lot_no']?.toString(),
+                  expiryDate: DateTime.tryParse(it['expiry_date']?.toString() ?? '') ?? DateTime.now(),
+                  quantity: (it['available_quantity'] ?? it['quantity'] as num?)?.toDouble() ?? 0.0,
+                  unit: (it['uom'] ?? it['unit'] ?? 'kg').toString(),
+                  daysLeft: (it['days_remaining'] as num?)?.toInt() ?? 0,
+                  isExpired: (it['days_remaining'] as num? ?? 0) <= 0,
+                );
+              }).toList();
+              if (list.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No expiring items to print.')),
+                );
+                return;
+              }
+              PdfExportService.printOwnerExpiryReport(list, daysWindow: invDays);
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8)),
+            tooltip: 'Share Report PDF',
+            onPressed: () {
+              final summary = summaryAsync.valueOrNull;
+              if (summary == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Expiry data still loading.')),
+                );
+                return;
+              }
+              final invList = summary.expiryMonitor.invoiceMaterials;
+              final list = invList.map((it) {
+                return OwnerExpiryListItem(
+                  materialCode: it['material_code']?.toString() ?? '',
+                  description: it['description']?.toString() ?? '',
+                  batchOrLot: it['batch_or_lot']?.toString() ?? it['lot_no']?.toString(),
+                  expiryDate: DateTime.tryParse(it['expiry_date']?.toString() ?? '') ?? DateTime.now(),
+                  quantity: (it['available_quantity'] ?? it['quantity'] as num?)?.toDouble() ?? 0.0,
+                  unit: (it['uom'] ?? it['unit'] ?? 'kg').toString(),
+                  daysLeft: (it['days_remaining'] as num?)?.toInt() ?? 0,
+                  isExpired: (it['days_remaining'] as num? ?? 0) <= 0,
+                );
+              }).toList();
+              if (list.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No expiring items to share.')),
+                );
+                return;
+              }
+              PdfExportService.printOwnerExpiryReport(list, daysWindow: invDays, share: true);
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh',

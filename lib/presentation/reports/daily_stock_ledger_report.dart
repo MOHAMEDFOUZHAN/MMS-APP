@@ -11,7 +11,8 @@ import '../../shared/widgets/search_bar_widget.dart';
 import '../providers/app_providers.dart';
 
 class DailyStockLedgerReport extends ConsumerStatefulWidget {
-  const DailyStockLedgerReport({super.key});
+  final bool isEmbedded;
+  const DailyStockLedgerReport({super.key, this.isEmbedded = false});
 
   @override
   ConsumerState<DailyStockLedgerReport> createState() => _DailyStockLedgerReportState();
@@ -27,38 +28,103 @@ class _DailyStockLedgerReportState extends ConsumerState<DailyStockLedgerReport>
     final ledgerAsync = ref.watch(dailyLedgerReportProvider(_selectedDate));
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daily Stock Report'),
-        actions: [
-          // All Inward on this date action button
-          IconButton(
-            icon: const Icon(Icons.receipt_long_rounded, color: AppColors.primaryLight),
-            tooltip: 'View All Inward on Date',
-            onPressed: () => _showAllDayInwards(context, _selectedDate),
-          ),
-          ledgerAsync.maybeWhen(
-            data: (rows) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+      appBar: widget.isEmbedded
+          ? null
+          : AppBar(
+              title: const Text('Daily Stock Report'),
+              actions: [
+                // All Inward on this date action button
                 IconButton(
-                  icon: const Icon(Icons.print_rounded),
-                  tooltip: 'Export & Print PDF',
-                  onPressed: () => PdfExportService.printDailyLedger(rows, _selectedDate),
+                  icon: const Icon(Icons.receipt_long_rounded, color: AppColors.primaryLight),
+                  tooltip: 'View All Inward on Date',
+                  onPressed: () => _showAllDayInwards(context, _selectedDate),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.share_rounded, color: AppColors.accent),
-                  tooltip: 'Share Daily Stock Report PDF',
-                  onPressed: () => PdfExportService.printDailyLedger(rows, _selectedDate, share: true),
+                ledgerAsync.maybeWhen(
+                  data: (rows) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.print_rounded),
+                        tooltip: 'Export & Print PDF',
+                        onPressed: () => PdfExportService.printDailyLedger(rows, _selectedDate),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.share_rounded, color: AppColors.accent),
+                        tooltip: 'Share Daily Stock Report PDF',
+                        onPressed: () => PdfExportService.printDailyLedger(rows, _selectedDate, share: true),
+                      ),
+                    ],
+                  ),
+                  orElse: () => const SizedBox.shrink(),
                 ),
               ],
             ),
-            orElse: () => const SizedBox.shrink(),
-          ),
-        ],
-      ),
       body: AmbientBackground(
         child: Column(
           children: [
+            if (widget.isEmbedded)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF0F172A),
+                  border: Border(bottom: BorderSide(color: Color(0xFF1E293B))),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF06B6D4).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.calendar_view_day_rounded, color: Color(0xFF06B6D4), size: 18),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Daily Stock Report',
+                            style: GoogleFonts.inter(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            'Closing balances, daily inward, and consumption ledger',
+                            style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF94A3B8)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.receipt_long_rounded, color: AppColors.primaryLight, size: 20),
+                      tooltip: 'View All Inward on Date',
+                      onPressed: () => _showAllDayInwards(context, _selectedDate),
+                    ),
+                    ledgerAsync.maybeWhen(
+                      data: (rows) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.print_rounded, size: 20),
+                            tooltip: 'Export & Print PDF',
+                            onPressed: () => PdfExportService.printDailyLedger(rows, _selectedDate),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.share_rounded, color: AppColors.accent, size: 20),
+                            tooltip: 'Share Daily Stock Report PDF',
+                            onPressed: () => PdfExportService.printDailyLedger(rows, _selectedDate, share: true),
+                          ),
+                        ],
+                      ),
+                      orElse: () => const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
             // Date Picker Banner
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

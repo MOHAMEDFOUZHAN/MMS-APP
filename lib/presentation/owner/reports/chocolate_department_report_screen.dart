@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/formatters/app_date_formatter.dart';
 import '../../../core/formatters/quantity_formatter.dart';
+import '../../../core/services/pdf_export_service.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../../../data/models/chocolate_ocr_ledger_model.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
@@ -48,6 +49,36 @@ class _ChocolateDepartmentReportScreenState extends ConsumerState<ChocolateDepar
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Print Chocolate Report (A4 PDF)',
+            icon: const Icon(Icons.print_rounded, color: Color(0xFFF59E0B)),
+            onPressed: () {
+              final list = ledgerAsync.valueOrNull ?? [];
+              if (list.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No chocolate records to print.')),
+                );
+                return;
+              }
+              PdfExportService.printChocolateDepartmentExecutiveReport(list);
+            },
+          ),
+          IconButton(
+            tooltip: 'Share Report PDF',
+            icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8)),
+            onPressed: () {
+              final list = ledgerAsync.valueOrNull ?? [];
+              if (list.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No chocolate records to share.')),
+                );
+                return;
+              }
+              PdfExportService.printChocolateDepartmentExecutiveReport(list, share: true);
+            },
+          ),
+        ],
       ),
       body: AmbientBackground(
         child: Column(

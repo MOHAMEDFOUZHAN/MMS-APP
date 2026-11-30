@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/formatters/quantity_formatter.dart';
+import '../../../core/services/pdf_export_service.dart';
 import '../../../data/models/owner_reporting_models.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../providers/owner_providers.dart';
@@ -322,6 +323,25 @@ class _OwnerReorderScreenState extends ConsumerState<OwnerReorderScreen> {
     );
   }
 
+  List<OwnerReorderItem> _filterReorderItems(List<OwnerReorderItem> materials, ReorderFilterMode mode, String query) {
+    return materials.where((m) {
+      if (query.isNotEmpty) {
+        final q = query.toLowerCase();
+        final matches = m.materialCode.toLowerCase().contains(q) ||
+            m.description.toLowerCase().contains(q);
+        if (!matches) return false;
+      }
+      switch (mode) {
+        case ReorderFilterMode.belowReorder:
+          return m.reorderLevel > 0 && m.currentStock <= m.reorderLevel;
+        case ReorderFilterMode.needsConfig:
+          return m.reorderLevel <= 0.0001;
+        case ReorderFilterMode.allItems:
+          return true;
+      }
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
@@ -383,6 +403,44 @@ class _OwnerReorderScreenState extends ConsumerState<OwnerReorderScreen> {
                             ),
                           ],
                         ),
+                      ),
+                      // Print Report Button
+                      IconButton(
+                        tooltip: 'Print Reorder Warning Report (A4 PDF)',
+                        icon: const Icon(Icons.print_rounded, color: Color(0xFFF59E0B)),
+                        onPressed: () {
+                          final list = reorderAsync.valueOrNull ?? [];
+                          final filtered = _filterReorderItems(list, _filterMode, _searchQuery);
+                          if (filtered.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('No reorder items to print.')),
+                            );
+                            return;
+                          }
+                          final modeLabel = _filterMode == ReorderFilterMode.belowReorder
+                              ? 'At or Below Reorder Level'
+                              : (_filterMode == ReorderFilterMode.needsConfig ? 'Needs Configuration' : 'All Materials');
+                          PdfExportService.printOwnerReorderReport(filtered, filterMode: modeLabel);
+                        },
+                      ),
+                      // Share Report Button
+                      IconButton(
+                        tooltip: 'Share Reorder Report PDF',
+                        icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8)),
+                        onPressed: () {
+                          final list = reorderAsync.valueOrNull ?? [];
+                          final filtered = _filterReorderItems(list, _filterMode, _searchQuery);
+                          if (filtered.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('No reorder items to share.')),
+                            );
+                            return;
+                          }
+                          final modeLabel = _filterMode == ReorderFilterMode.belowReorder
+                              ? 'At or Below Reorder Level'
+                              : (_filterMode == ReorderFilterMode.needsConfig ? 'Needs Configuration' : 'All Materials');
+                          PdfExportService.printOwnerReorderReport(filtered, filterMode: modeLabel, share: true);
+                        },
                       ),
                       IconButton(
                         tooltip: 'Refresh Reorder Report',
@@ -470,27 +528,7 @@ class _OwnerReorderScreenState extends ConsumerState<OwnerReorderScreen> {
                   ),
                 ),
                 data: (materials) {
-                  // Filter according to ReorderFilterMode and search query
-                  final filtered = materials.where((m) {
-                    // Search query check
-                    if (_searchQuery.isNotEmpty) {
-                      final q = _searchQuery.toLowerCase();
-                      final matches = m.materialCode.toLowerCase().contains(q) ||
-                          m.description.toLowerCase().contains(q);
-                      if (!matches) return false;
-                    }
-
-                    switch (_filterMode) {
-                      case ReorderFilterMode.belowReorder:
-                        // Stock has reached or fallen below configured reorder level
-                        return m.reorderLevel > 0 && m.currentStock <= m.reorderLevel;
-                      case ReorderFilterMode.needsConfig:
-                        // No configured reorder level
-                        return m.reorderLevel <= 0.0001;
-                      case ReorderFilterMode.allItems:
-                        return true;
-                    }
-                  }).toList();
+                  final filtered = _filterReorderItems(materials, _filterMode, _searchQuery);
 
                   if (filtered.isEmpty) {
                     return Center(
