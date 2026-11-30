@@ -252,7 +252,7 @@ void main() {
 
       expect(find.byType(TextField), findsOneWidget);
       expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.send_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
       expect(find.text('Auto'), findsOneWidget);
     });
 
@@ -273,7 +273,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.text('MIRA'), findsWidgets);
-      expect(find.text('Ready when you are.'), findsOneWidget);
+      expect(find.text('MIRA AI • READY'), findsOneWidget);
       expect(find.byType(MiraCoreWave), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

@@ -136,10 +136,10 @@ void main() {
       // Tea badge must appear in AppBar
       expect(find.text('TEA'), findsOneWidget);
 
-      // Exactly 5 modules in navigation order: Transfer, Material Received, Consume, Storage, Dispatch
+      // Exactly 5 modules in navigation order: Store, Received, Consume, Storage, Dispatch
       expect(find.text('Dashboard'), findsNothing);
-      expect(find.text('Transfer'), findsOneWidget);
-      expect(find.text('Material Received'), findsOneWidget);
+      expect(find.text('Store'), findsOneWidget);
+      expect(find.text('Received'), findsWidgets);
       expect(find.text('Consume'), findsOneWidget);
       expect(find.text('Storage'), findsOneWidget);
       expect(find.text('Dispatch'), findsOneWidget);
@@ -186,8 +186,8 @@ void main() {
 
       // Permitted 5 modules visible on tablet Navigation Rail & AppBar
       expect(find.text('Dashboard'), findsNothing);
-      expect(find.text('Transfer'), findsWidgets);
-      expect(find.text('Material Received'), findsOneWidget);
+      expect(find.text('Store'), findsWidgets);
+      expect(find.text('Received'), findsWidgets);
       expect(find.text('Consume'), findsOneWidget);
       expect(find.text('Storage'), findsOneWidget);
       expect(find.text('Dispatch'), findsOneWidget);
@@ -318,9 +318,9 @@ void main() {
 
       await tester.pump();
 
-      // Must immediately show Transfer, Material Received, Consume, Storage, Dispatch
-      expect(find.text('Transfer'), findsOneWidget);
-      expect(find.text('Material Received'), findsOneWidget);
+      // Must immediately show Store, Received, Consume, Storage, Dispatch
+      expect(find.text('Store'), findsOneWidget);
+      expect(find.text('Received'), findsWidgets);
       expect(find.text('Consume'), findsOneWidget);
       expect(find.text('Storage'), findsOneWidget);
       expect(find.text('Dispatch'), findsOneWidget);

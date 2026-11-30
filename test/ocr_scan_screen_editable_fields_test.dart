@@ -27,28 +27,27 @@ void main() {
 
       // Verify Header details fields are present on the same page
       expect(find.text('Invoice Details'), findsOneWidget);
-      expect(find.text('Vendor / Supplier Name *'), findsOneWidget);
-      expect(find.text('Invoice No *'), findsOneWidget);
+      expect(find.text('Vendor / Supplier Name (Optional)'), findsOneWidget);
+      expect(find.text('Invoice No (Optional)'), findsOneWidget);
       expect(find.text('Purchase ID'), findsOneWidget);
-      expect(find.text('Invoice Date (DD/MM/YYYY) *'), findsOneWidget);
+      expect(find.text('Invoice Date (DD/MM/YYYY)'), findsOneWidget);
       expect(find.text('Remarks / Notes'), findsOneWidget);
 
       // Verify Line Item boxes are present and ready to fill
       expect(find.text('Line Items'), findsOneWidget);
-      expect(find.text('Material Code *'), findsWidgets);
-      expect(find.text('Description *'), findsWidgets);
-      expect(find.text('Category'), findsWidgets);
+      expect(find.text('Material Code (Search / Enter)'), findsWidgets);
+      expect(find.text('Description / Name (Search / Enter)'), findsWidgets);
+      expect(find.text('Category (Optional)'), findsWidgets);
       expect(find.text('UOM *'), findsWidgets);
       expect(find.text('Quantity *'), findsWidgets);
-      expect(find.text('Unit Price (₹) *'), findsWidgets);
+      expect(find.text('Unit Price (₹) (Optional)'), findsWidgets);
       expect(find.text('Discount %'), findsWidgets);
       expect(find.text('GST %'), findsWidgets);
       expect(find.text('IGST %'), findsWidgets);
-      expect(find.text('Batch / Lot No'), findsWidgets);
-      expect(find.text('Purchase Date (DD/MM/YYYY)'), findsWidgets);
-      expect(find.text('Expiry Date'), findsWidgets);
-      expect(find.text('Reorder Level'), findsWidgets);
-      expect(find.text('Grade (Factory Spec)'), findsWidgets);
+      expect(find.text('Lot Number (Optional)'), findsWidgets);
+      expect(find.text('Purchase Date (Optional)'), findsWidgets);
+      expect(find.text('Expiry Date (Optional)'), findsWidgets);
+      expect(find.text('Reorder Level (Optional)'), findsWidgets);
 
       // Verify Financial summary & Save button are present on the same page
       expect(find.text('Financial Calculation Summary'), findsOneWidget);

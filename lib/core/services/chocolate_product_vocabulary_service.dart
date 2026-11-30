@@ -580,7 +580,13 @@ class ChocolateProductVocabularyService {
       double score = 0.0;
       String reason = 'fuzzy';
 
-      if (allProdTokensSpoken && queryTokens.length >= prodTokens.length) {
+      final extraTokens = queryTokens.where((t) => !prodTokens.contains(t)).toSet();
+      const acceptableExtras = {
+        'chocolate', 'chocolates', 'choco', 'bar', 'box', 'tray', 'kg', 'packet', 'pack', 'item', 'please', 'the'
+      };
+      final areExtrasOnlyFillers = extraTokens.isEmpty || extraTokens.every(acceptableExtras.contains);
+
+      if (allProdTokensSpoken && queryTokens.length >= prodTokens.length && areExtrasOnlyFillers) {
         // High confidence match: user said all words of product plus natural word
         score = 0.88 + (0.10 * (prodTokens.length / queryTokens.length));
         reason = 'token';

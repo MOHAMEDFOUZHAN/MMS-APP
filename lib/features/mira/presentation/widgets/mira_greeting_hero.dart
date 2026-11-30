@@ -144,13 +144,17 @@ class MiraGreetingHero extends StatelessWidget {
             children: [
               const Icon(Icons.auto_awesome, size: 13, color: Color(0xFF22D3EE)),
               const SizedBox(width: 6),
-              Text(
-                'MMS Inventory Intelligence',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.8,
-                  color: const Color(0xFFE2E8F0),
+              Flexible(
+                child: Text(
+                  'MMS Inventory Intelligence',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.8,
+                    color: const Color(0xFFE2E8F0),
+                  ),
                 ),
               ),
             ],

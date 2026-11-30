@@ -41,6 +41,7 @@ class AppUpdateService {
   static final AppUpdateService instance = AppUpdateService._();
 
   bool _isDialogShowing = false;
+  Timer? _initialCheckTimer;
   Timer? _pollingTimer;
 
   void resetSessionCheck() {
@@ -49,9 +50,10 @@ class AppUpdateService {
 
   /// Start background periodic polling for OTA updates (runs every 30 seconds while app is open)
   void startPeriodicChecks() {
+    _initialCheckTimer?.cancel();
     _pollingTimer?.cancel();
     // Run initial check after 2 seconds to let navigator context mount
-    Future.delayed(const Duration(seconds: 2), () {
+    _initialCheckTimer = Timer(const Duration(seconds: 2), () {
       checkAndPromptUpdate();
     });
     _pollingTimer = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -61,6 +63,8 @@ class AppUpdateService {
 
   /// Stop background periodic polling
   void stopPeriodicChecks() {
+    _initialCheckTimer?.cancel();
+    _initialCheckTimer = null;
     _pollingTimer?.cancel();
     _pollingTimer = null;
   }

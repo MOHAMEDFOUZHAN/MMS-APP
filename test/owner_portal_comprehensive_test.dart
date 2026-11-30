@@ -260,7 +260,7 @@ void main() {
 
       // Verify 8 Core Reports presence
       expect(find.text('Material Directory / Wall Chart'), findsOneWidget);
-      expect(find.text('Daily Stock Ledger'), findsOneWidget);
+      expect(find.text('Daily Stock Report'), findsOneWidget);
       expect(find.text('Transfers by Department'), findsOneWidget);
       expect(find.text('Reorder Warning Report'), findsOneWidget);
       expect(find.text('Stock Availability & Dispatch Summary'), findsOneWidget);

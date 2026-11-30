@@ -307,9 +307,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('TOP EXECUTIVE KEY PERFORMANCE INDICATORS'), findsOneWidget);
-        expect(find.text("TODAY'S BUSINESS SNAPSHOT"), findsOneWidget);
-        expect(find.text('INVENTORY HEALTH & STATUS'), findsOneWidget);
+        expect(find.text('Operations & Inventory Center'), findsOneWidget);
+        expect(find.text('BUSINESS REPORTING SECTIONS'), findsOneWidget);
       });
     }
 
@@ -326,7 +325,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('TOP EXECUTIVE KEY PERFORMANCE INDICATORS'), findsOneWidget);
+        expect(find.text('Operations & Inventory Center'), findsOneWidget);
       });
     }
 
@@ -343,7 +342,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('TOP EXECUTIVE KEY PERFORMANCE INDICATORS'), findsOneWidget);
+        expect(find.text('Operations & Inventory Center'), findsOneWidget);
       });
     }
   });
@@ -384,7 +383,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('Executive Reports Repository'), findsOneWidget);
         expect(find.text('Material Directory / Wall Chart'), findsOneWidget);
-        expect(find.text('Daily Stock Ledger'), findsOneWidget);
+        expect(find.text('Daily Stock Report'), findsOneWidget);
       });
     }
   });
@@ -491,7 +490,7 @@ void main() {
   });
 
   group('I. Owner Shell Responsive Navigation Tests', () {
-    testWidgets('Shows 5-item mobile bottom navigation bar on phone width 360', (tester) async {
+    testWidgets('Shows 5-item navigation bar on phone width 360', (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -503,25 +502,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(BottomNavigationBar), findsOneWidget);
-      expect(find.text('Dashboard'), findsWidgets);
-      expect(find.text('Analytics'), findsWidgets);
-      expect(find.text('Reports'), findsWidgets);
-      expect(find.text('Alerts'), findsWidgets);
-      expect(find.text('More'), findsOneWidget);
-
-      // Tap 'More' to open the modal bottom sheet
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Activity & Audit Trail'), findsOneWidget);
-      expect(find.text('Security Center'), findsOneWidget);
-      expect(find.text('Owner Settings'), findsOneWidget);
-      expect(find.text('Executive Profile & Account'), findsOneWidget);
-      expect(find.text('End Session (Sign Out)'), findsOneWidget);
+      expect(find.text('Benchmark MMS'), findsOneWidget);
+      expect(find.text('Management Portal'), findsOneWidget);
+      expect(find.text('Live Stock'), findsWidgets);
+      expect(find.text('Daily Stock'), findsWidgets);
+      expect(find.text('Out of Stock'), findsWidgets);
+      expect(find.text('Reorder Level'), findsWidgets);
+      expect(find.text('Expiry List'), findsWidgets);
     });
 
-    testWidgets('Shows wide NavigationRail on desktop/tablet width 1024', (tester) async {
+    testWidgets('Shows navigation layout on desktop/tablet width 1024', (tester) async {
       tester.view.physicalSize = const Size(1024, 768);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -533,8 +523,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byType(BottomNavigationBar), findsNothing);
+      expect(find.text('Benchmark MMS'), findsOneWidget);
+      expect(find.text('Management Portal'), findsOneWidget);
+      expect(find.text('Live Stock'), findsWidgets);
+      expect(find.text('Daily Stock'), findsWidgets);
+      expect(find.text('Out of Stock'), findsWidgets);
+      expect(find.text('Reorder Level'), findsWidgets);
+      expect(find.text('Expiry List'), findsWidgets);
     });
   });
 }

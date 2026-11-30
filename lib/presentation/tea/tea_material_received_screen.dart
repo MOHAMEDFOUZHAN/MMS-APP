@@ -436,8 +436,10 @@ class _TeaMaterialReceivedScreenState extends ConsumerState<TeaMaterialReceivedS
                     ),
                   ],
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     TextButton.icon(
                       style: TextButton.styleFrom(
@@ -449,8 +451,7 @@ class _TeaMaterialReceivedScreenState extends ConsumerState<TeaMaterialReceivedS
                       label: const Text('FIFO Lots', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                       onPressed: () => _showFifoLotsDialog(item),
                     ),
-                    if (hasBalance) ...[
-                      const SizedBox(width: 6),
+                    if (hasBalance)
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF8B5CF6).withValues(alpha: 0.2),
@@ -467,7 +468,6 @@ class _TeaMaterialReceivedScreenState extends ConsumerState<TeaMaterialReceivedS
                         ),
                         onPressed: () => _openReturnDialog(item),
                       ),
-                    ],
                   ],
                 ),
               ],

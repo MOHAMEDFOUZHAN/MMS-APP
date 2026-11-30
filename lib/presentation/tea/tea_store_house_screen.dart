@@ -295,20 +295,27 @@ class _TeaStoreHouseScreenState extends ConsumerState<TeaStoreHouseScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.history_rounded, size: 18, color: AppColors.primaryLight),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Store House Transaction History',
-                                style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                          Expanded(
+                            child: Row(
+                              children: [
+                                const Icon(Icons.history_rounded, size: 18, color: AppColors.primaryLight),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Store House Transaction History',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           transactionsAsync.maybeWhen(
                             data: (list) => Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -366,15 +373,23 @@ class _TeaStoreHouseScreenState extends ConsumerState<TeaStoreHouseScreen> {
                       const SizedBox(height: 10),
 
                       // Filter chips & Date picker
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
-                          // Type chips
-                          _buildTypeChip('ALL', 'All'),
-                          const SizedBox(width: 6),
-                          _buildTypeChip('RECEIVED', 'Received'),
-                          const SizedBox(width: 6),
-                          _buildTypeChip('TAKEN', 'Taken'),
-                          const Spacer(),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Type chips
+                              _buildTypeChip('ALL', 'All'),
+                              const SizedBox(width: 6),
+                              _buildTypeChip('RECEIVED', 'Received'),
+                              const SizedBox(width: 6),
+                              _buildTypeChip('TAKEN', 'Taken'),
+                            ],
+                          ),
 
                           // Date range button
                           InkWell(

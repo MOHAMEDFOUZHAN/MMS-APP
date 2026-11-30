@@ -80,7 +80,11 @@ class OwnerDashboardScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -94,19 +98,22 @@ class OwnerDashboardScreen extends ConsumerWidget {
                               children: [
                                 const Icon(Icons.shield_outlined, size: 14, color: Color(0xFFF59E0B)),
                                 const SizedBox(width: 6),
-                                Text(
-                                  'EXECUTIVE MANAGEMENT PORTAL',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFFF59E0B),
-                                    letterSpacing: 0.5,
+                                Flexible(
+                                  child: Text(
+                                    'EXECUTIVE MANAGEMENT PORTAL',
+                                    overflow: TextOverflow.ellipsis,
+                                    maxLines: 1,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFFF59E0B),
+                                      letterSpacing: 0.5,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const Spacer(),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
@@ -210,13 +217,17 @@ class OwnerDashboardScreen extends ConsumerWidget {
                   children: [
                     const Icon(Icons.dashboard_customize_rounded, size: 18, color: Color(0xFFF59E0B)),
                     const SizedBox(width: 8),
-                    Text(
-                      'BUSINESS REPORTING SECTIONS',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFFCBD5E1),
-                        letterSpacing: 0.8,
+                    Expanded(
+                      child: Text(
+                        'BUSINESS REPORTING SECTIONS',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFFCBD5E1),
+                          letterSpacing: 0.8,
+                        ),
                       ),
                     ),
                   ],
@@ -369,9 +380,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Open Admin Reports',
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                  Flexible(
+                    child: Text(
+                      'Open Admin Reports',
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                    ),
                   ),
                   const SizedBox(width: 6),
                   const Icon(Icons.arrow_forward_rounded, size: 16, color: accentColor),
@@ -478,9 +492,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Open Tea Reports',
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                  Flexible(
+                    child: Text(
+                      'Open Tea Reports',
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                    ),
                   ),
                   const SizedBox(width: 6),
                   const Icon(Icons.arrow_forward_rounded, size: 16, color: accentColor),
@@ -587,9 +604,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Open Chocolate Reports',
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                  Flexible(
+                    child: Text(
+                      'Open Chocolate Reports',
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                    ),
                   ),
                   const SizedBox(width: 6),
                   const Icon(Icons.arrow_forward_rounded, size: 16, color: accentColor),
@@ -695,9 +715,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Open Out of Stock Report',
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                  Flexible(
+                    child: Text(
+                      'Open Out of Stock Report',
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                    ),
                   ),
                   const SizedBox(width: 6),
                   const Icon(Icons.arrow_forward_rounded, size: 16, color: accentColor),
@@ -803,9 +826,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Open Reorder Report',
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                  Flexible(
+                    child: Text(
+                      'Open Reorder Report',
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: accentColor),
+                    ),
                   ),
                   const SizedBox(width: 6),
                   const Icon(Icons.arrow_forward_rounded, size: 16, color: accentColor),

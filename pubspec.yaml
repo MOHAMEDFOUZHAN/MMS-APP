@@ -2,7 +2,7 @@ name: mms_app
 description: "Benchmark Material Management System (Benchmark MMS) - Mobile & Tablet App"
 publish_to: 'none'
 
-version: 1.0.73+76
+version: 1.0.74+77
 
 environment:
   sdk: ^3.8.1

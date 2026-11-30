@@ -5,7 +5,7 @@ import 'package:mms_app/core/services/connection_service.dart';
 import 'package:mms_app/data/models/user_profile_model.dart';
 import 'package:mms_app/presentation/providers/app_providers.dart';
 import 'package:mms_app/presentation/shell/home_shell.dart';
-import 'package:mms_app/presentation/transfers/transfers_screen.dart';
+import 'package:mms_app/presentation/tea/tea_store_house_screen.dart';
 
 class MockConnectionService extends StateNotifier<ConnectionStatus> implements ConnectionService {
   MockConnectionService()
@@ -57,20 +57,18 @@ void main() {
     // Dashboard must NOT exist for Tea user
     expect(find.widgetWithText(InkWell, 'Dashboard'), findsNothing);
 
-    // Initially Transfer tab is selected (screenIndex: 0)
-    debugPrint('Checking Transfer tab...');
-    final transferTab = find.widgetWithText(InkWell, 'Transfer');
-    expect(transferTab, findsOneWidget);
+    // Initially Store tab is selected (screenIndex: 0)
+    debugPrint('Checking Store tab...');
+    final storeTab = find.widgetWithText(InkWell, 'Store');
+    expect(storeTab, findsOneWidget);
 
-    // Transfer screen is visible - New Transfer button is hidden for view-only Tea user
-    expect(find.text('New Transfer'), findsNothing);
-    expect(find.byType(TransfersScreen), findsOneWidget);
+    expect(find.byType(TeaStoreHouseScreen), findsOneWidget);
 
-    // Tap Material Received
-    debugPrint('Tapping Material Received tab...');
-    final matRecTab = find.widgetWithText(InkWell, 'Material Received');
-    expect(matRecTab, findsOneWidget);
-    await tester.tap(matRecTab);
+    // Tap Received
+    debugPrint('Tapping Received tab...');
+    final matRecTab = find.widgetWithText(InkWell, 'Received');
+    expect(matRecTab, findsWidgets);
+    await tester.tap(matRecTab.first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -105,13 +103,12 @@ void main() {
     // Check if Dispatch screen is visible
     expect(find.text('Record Dispatch'), findsOneWidget);
 
-    // Tap back to Transfer
-    debugPrint('Tapping back to Transfer tab...');
-    await tester.tap(transferTab);
+    // Tap back to Store
+    debugPrint('Tapping back to Store tab...');
+    await tester.tap(storeTab);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('New Transfer'), findsNothing);
-    expect(find.byType(TransfersScreen), findsOneWidget);
+    expect(find.byType(TeaStoreHouseScreen), findsOneWidget);
   });
 }

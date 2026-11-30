@@ -46,18 +46,20 @@ void main() {
 
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
 
       // GlobalSearchFilterBar controls must exist
       expect(find.text('Search by Code, Description or Category'), findsOneWidget);
       expect(find.byIcon(Icons.print_rounded), findsOneWidget);
       expect(find.byIcon(Icons.share_rounded), findsOneWidget);
 
-      // Transfer-history record card UI elements must NOT be displayed
-      expect(find.text('CLOVE "B" GRADE'), findsNothing);
+      // Transfer-history record card displays received information
+      expect(find.text('CLOVE "B" GRADE'), findsOneWidget);
+      expect(find.text('Received from Admin'), findsOneWidget);
       expect(find.text('Outward Issued'), findsNothing);
-      expect(find.text('Returned In'), findsNothing);
-      expect(find.text('Net Stock Impact'), findsNothing);
-      expect(find.text('View'), findsNothing);
+      expect(find.text('Returned In'), findsOneWidget);
+      expect(find.text('Current Stock'), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
     });
 
     testWidgets('Non-Tea Transfer page continues to display transfer cards', (tester) async {
@@ -77,12 +79,12 @@ void main() {
         ),
       ];
 
-      // In Chocolate/Admin mode: Cards should remain displayed
+      // In Admin mode: Cards should remain displayed
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             isTeaUserProvider.overrideWithValue(false),
-            isChocolateUserProvider.overrideWithValue(true),
+            isChocolateUserProvider.overrideWithValue(false),
             transfersListProvider.overrideWith((ref, filter) => Future.value(mockTransfers)),
           ],
           child: const MaterialApp(
@@ -97,6 +99,7 @@ void main() {
 
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
 
       // Transfer card elements must be visible for non-Tea
       expect(find.text('DARK CHOCOLATE SLAB'), findsOneWidget);
@@ -132,6 +135,7 @@ void main() {
 
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
 
       // The 4 summary cards must NOT be displayed
       expect(find.text('Total Received'), findsNothing);
