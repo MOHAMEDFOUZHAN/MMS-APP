@@ -16,6 +16,8 @@ class TeaConsumptionModel {
   final String status; // 'TAKEN' or 'CLOSED'
   final String notes;
   final String lotNo;
+  final bool isDriverPowder;
+  final String driverName;
 
   TeaConsumptionModel({
     required this.id,
@@ -35,6 +37,8 @@ class TeaConsumptionModel {
     this.status = 'TAKEN',
     this.notes = '',
     this.lotNo = '',
+    this.isDriverPowder = false,
+    this.driverName = '',
   });
 
   DateTime get effectiveDateTime => createdAt;
@@ -62,6 +66,10 @@ class TeaConsumptionModel {
     final taken = (json['taken_qty'] as num?)?.toDouble() ?? 0.0;
     final balance = (json['balance_qty'] as num?)?.toDouble() ?? 0.0;
     final consumed = (json['consumed_qty'] as num?)?.toDouble() ?? (taken - balance);
+    final rawNotes = json['notes']?.toString() ?? '';
+    final isDriver = json['is_driver_powder'] == true ||
+        rawNotes.toUpperCase().contains('DRIVER POWDER') ||
+        rawNotes.toUpperCase().contains('DRIVER ALLOWANCE');
 
     return TeaConsumptionModel(
       id: (json['id'] as num?)?.toInt() ?? 0,
@@ -79,8 +87,10 @@ class TeaConsumptionModel {
       operatorName: json['operator_name']?.toString() ?? '',
       shift: json['shift']?.toString() ?? 'Day Shift',
       status: json['status']?.toString() ?? (balance > 0 ? 'CLOSED' : 'TAKEN'),
-      notes: json['notes']?.toString() ?? '',
+      notes: rawNotes,
       lotNo: json['lot_no']?.toString() ?? '',
+      isDriverPowder: isDriver,
+      driverName: json['driver_name']?.toString() ?? '',
     );
   }
 
@@ -100,6 +110,8 @@ class TeaConsumptionModel {
       'status': status,
       'notes': notes,
       'lot_no': lotNo,
+      'is_driver_powder': isDriverPowder,
+      'driver_name': driverName,
       'updated_at': DateTime.now().toIso8601String(),
     };
     if (includeId && id > 0) {
@@ -126,6 +138,8 @@ class TeaConsumptionModel {
     String? status,
     String? notes,
     String? lotNo,
+    bool? isDriverPowder,
+    String? driverName,
   }) {
     return TeaConsumptionModel(
       id: id ?? this.id,
@@ -145,6 +159,8 @@ class TeaConsumptionModel {
       status: status ?? this.status,
       notes: notes ?? this.notes,
       lotNo: lotNo ?? this.lotNo,
+      isDriverPowder: isDriverPowder ?? this.isDriverPowder,
+      driverName: driverName ?? this.driverName,
     );
   }
 }

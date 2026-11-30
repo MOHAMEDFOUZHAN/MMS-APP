@@ -12,11 +12,13 @@ import '../providers/tea_consumption_providers.dart';
 class AddTeaConsumptionScreen extends ConsumerStatefulWidget {
   final List<TeaTransferredMaterial> transferredMaterials;
   final VoidCallback onSaved;
+  final bool initialIsDriverPowder;
 
   const AddTeaConsumptionScreen({
     super.key,
     required this.transferredMaterials,
     required this.onSaved,
+    this.initialIsDriverPowder = false,
   });
 
   @override
@@ -34,6 +36,8 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
   final _operatorController = TextEditingController(text: 'Tea Operator');
   final _notesController = TextEditingController();
   final _lotNoController = TextEditingController();
+  final _driverNameController = TextEditingController();
+  bool _isDriverPowder = false;
 
   List<TeaFifoLotModel> _fifoLots = [];
   bool _isLoadingLots = false;
@@ -44,10 +48,24 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
   @override
   void initState() {
     super.initState();
-    _lotNoController.text = AppDateFormatter.formatDayOfYearLot(DateTime.now());
+    _isDriverPowder = widget.initialIsDriverPowder;
+    _lotNoController.text = _isDriverPowder ? 'DRIVER-LOT' : AppDateFormatter.formatDayOfYearLot(DateTime.now());
+    if (_isDriverPowder) {
+      _operatorController.text = 'Driver Allowance';
+    }
+
     final validMaterials = widget.transferredMaterials.where((m) => m.currentBalance > 0.0001).toList();
     if (validMaterials.isNotEmpty) {
-      _selectMaterial(validMaterials.first);
+      if (_isDriverPowder) {
+        // Prioritize CTC-BULK
+        final ctcMat = validMaterials.firstWhere(
+          (m) => m.code == 'CTC-BULK' || _resolveTeaType(m).toUpperCase() == 'CTC',
+          orElse: () => validMaterials.first,
+        );
+        _selectMaterial(ctcMat);
+      } else {
+        _selectMaterial(validMaterials.first);
+      }
     }
   }
 
@@ -57,7 +75,13 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
     _operatorController.dispose();
     _notesController.dispose();
     _lotNoController.dispose();
+    _driverNameController.dispose();
     super.dispose();
+  }
+
+  bool get _isCtcSelected {
+    if (_selectedMaterial == null) return false;
+    return _selectedMaterial!.code == 'CTC-BULK' || _resolveTeaType(_selectedMaterial!).toUpperCase() == 'CTC';
   }
 
   /// Maps factory abbreviations to standardized tea types
@@ -147,6 +171,10 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
   void _selectMaterial(TeaTransferredMaterial mat) {
     setState(() {
       _selectedMaterial = mat;
+      if (!_isCtcSelected) {
+        _isDriverPowder = false;
+        _operatorController.text = 'Tea Operator';
+      }
       _recalculate();
     });
     _loadFifoLots(mat.code);
@@ -207,14 +235,26 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
 
       final effectiveLot = _lotNoController.text.trim().isNotEmpty
           ? _lotNoController.text.trim()
-          : AppDateFormatter.formatDayOfYearLot(DateTime.now());
+          : (_isDriverPowder ? 'DRIVER-LOT' : AppDateFormatter.formatDayOfYearLot(DateTime.now()));
 
-      String typePrefix = '[Tea: $resolvedType | Lot: $effectiveLot${vendorText.isNotEmpty ? ' | $vendorText' : ''}]';
+      final driverName = _driverNameController.text.trim();
+      String typePrefix;
+      if (_isDriverPowder) {
+        final driverLabel = driverName.isNotEmpty ? ' | Driver: $driverName' : '';
+        typePrefix = '[DRIVER POWDER] Free CTC tea given to driver: ${QuantityFormatter.formatClean(consumed)} ${_selectedMaterial!.units}$driverLabel';
+      } else {
+        typePrefix = '[Tea: $resolvedType | Lot: $effectiveLot${vendorText.isNotEmpty ? ' | $vendorText' : ''}]';
+      }
+
       if (auditNotes.isEmpty) {
         auditNotes = typePrefix;
       } else {
-        auditNotes = '$typePrefix $auditNotes';
+        auditNotes = '$typePrefix | $auditNotes';
       }
+
+      final effectiveOperator = _isDriverPowder
+          ? (driverName.isNotEmpty ? 'Driver: $driverName' : 'Driver Allowance')
+          : (_operatorController.text.trim().isNotEmpty ? _operatorController.text.trim() : 'Tea Operator');
 
       final newEntry = TeaConsumptionModel(
         id: 0,
@@ -229,13 +269,13 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
         takenQty: openingBalance,
         balanceQty: remaining,
         consumedQty: consumed,
-        operatorName: _operatorController.text.trim().isNotEmpty
-            ? _operatorController.text.trim()
-            : 'Tea Operator',
+        operatorName: effectiveOperator,
         shift: 'Day Shift',
         status: 'CLOSED',
         notes: auditNotes,
         lotNo: effectiveLot,
+        isDriverPowder: _isDriverPowder,
+        driverName: driverName,
       );
 
       await ref.read(teaConsumptionRepositoryProvider).createEntry(newEntry);
@@ -243,12 +283,13 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
 
       if (mounted) {
         Navigator.pop(context);
+        final successMsg = _isDriverPowder
+            ? 'Recorded: Gave ${QuantityFormatter.formatClean(consumed)} ${_selectedMaterial!.units} free tea to driver. Remaining CTC Bulk: ${QuantityFormatter.formatClean(remaining)} ${_selectedMaterial!.units}.'
+            : 'Recorded: Consumed ${QuantityFormatter.formatClean(consumed)} ${_selectedMaterial!.units} of ${_selectedMaterial!.description}. Remaining: ${QuantityFormatter.formatClean(remaining)} ${_selectedMaterial!.units}.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Recorded: Consumed ${QuantityFormatter.formatClean(consumed)} ${_selectedMaterial!.units} of ${_selectedMaterial!.description}. Remaining: ${QuantityFormatter.formatClean(remaining)} ${_selectedMaterial!.units}.',
-            ),
-            backgroundColor: AppColors.success,
+            content: Text(successMsg),
+            backgroundColor: _isDriverPowder ? const Color(0xFFD97706) : AppColors.success,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -332,6 +373,12 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
                   _buildSelectedMaterialCard(_selectedMaterial!),
                   const SizedBox(height: 12),
                   _buildFifoLotCard(_selectedMaterial!),
+                  const SizedBox(height: 12),
+                ],
+
+                // ── 3C. DRIVER POWDER (FREE TO DRIVER) OPTION (CTC ONLY) ───────
+                if (_isCtcSelected) ...[
+                  _buildDriverPowderOptionCard(),
                   const SizedBox(height: 12),
                 ],
 
@@ -792,6 +839,116 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
   }
 
   // ─────────────────────────────────────────────────────────────────────────
+  // 3C. DRIVER POWDER (FREE TO DRIVER) OPTION CARD
+  // ─────────────────────────────────────────────────────────────────────────
+  Widget _buildDriverPowderOptionCard() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _isDriverPowder
+            ? const Color(0xFFF59E0B).withValues(alpha: 0.12)
+            : const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: _isDriverPowder
+              ? const Color(0xFFF59E0B)
+              : const Color(0xFF334155),
+          width: _isDriverPowder ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Icon(Icons.local_shipping_rounded, size: 16, color: Color(0xFFF59E0B)),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'FREE TEA TO DRIVER (DRIVER POWDER)',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFFF59E0B),
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      Text(
+                        'CTC Bulk allowance recorded for driver',
+                        style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF94A3B8)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Switch.adaptive(
+                value: _isDriverPowder,
+                activeColor: const Color(0xFFF59E0B),
+                onChanged: (val) {
+                  setState(() {
+                    _isDriverPowder = val;
+                    if (val) {
+                      _operatorController.text = 'Driver Allowance';
+                      if (_lotNoController.text.isEmpty) {
+                        _lotNoController.text = 'DRIVER-LOT';
+                      }
+                    } else {
+                      _operatorController.text = 'Tea Operator';
+                      _lotNoController.text = AppDateFormatter.formatDayOfYearLot(DateTime.now());
+                    }
+                  });
+                },
+              ),
+            ],
+          ),
+          if (_isDriverPowder) ...[
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _driverNameController,
+              style: const TextStyle(fontSize: 13, color: Colors.white),
+              decoration: InputDecoration(
+                labelText: 'Driver Name / Vehicle No. (Optional)',
+                labelStyle: const TextStyle(fontSize: 12, color: Color(0xFFF59E0B)),
+                hintText: 'e.g. Driver Ramesh / Vehicle TN 43 A 1234',
+                hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                prefixIcon: const Icon(Icons.person_pin_rounded, size: 18, color: Color(0xFFF59E0B)),
+                filled: true,
+                fillColor: const Color(0xFF020617),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: Color(0xFFF59E0B)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'This quantity will be deducted directly from CTC Bulk stock and tagged as Driver Powder.',
+              style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFFF59E0B)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
   // 4. SIMPLE CONSUMPTION INPUT CARD (No cut-off, No duplicate inputs!)
   // ─────────────────────────────────────────────────────────────────────────
   Widget _buildSimpleConsumptionCard(double openingBalance, String unit) {
@@ -805,9 +962,26 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'QUANTITY TO CONSUME *',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFF59E0B)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _isDriverPowder ? 'DRIVER POWDER QUANTITY (FREE TO DRIVER) *' : 'QUANTITY TO CONSUME *',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFF59E0B)),
+              ),
+              if (_isDriverPowder)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Text(
+                    'DRIVER ALLOWANCE',
+                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFFF59E0B)),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 6),
           TextFormField(
@@ -815,7 +989,7 @@ class _AddTeaConsumptionScreenState extends ConsumerState<AddTeaConsumptionScree
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
             decoration: InputDecoration(
-              hintText: 'Enter quantity to take',
+              hintText: _isDriverPowder ? 'Enter free powder given to driver' : 'Enter quantity to take',
               hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
               suffixText: unit,
               suffixStyle: const TextStyle(color: Color(0xFFF59E0B), fontWeight: FontWeight.bold),

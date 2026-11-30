@@ -28,7 +28,7 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
   DateTime? _fromDate;
   DateTime? _toDate;
 
-  void _openAddEntryDialog(List<TeaTransferredMaterial> transferredMaterials) {
+  void _openAddEntryDialog(List<TeaTransferredMaterial> transferredMaterials, {bool isDriverPowder = false}) {
     final availableMaterials = transferredMaterials.where((m) => m.currentBalance > 0.0001).toList();
     if (availableMaterials.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -46,6 +46,7 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
       MaterialPageRoute(
         builder: (context) => AddTeaConsumptionScreen(
           transferredMaterials: availableMaterials,
+          initialIsDriverPowder: isDriverPowder,
           onSaved: () {
             ref.invalidate(teaConsumptionListProvider);
             ref.invalidate(teaDepartmentSummaryProvider);
@@ -171,50 +172,82 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
               }),
             ),
 
-            // Production & Yield Reconciliation Report Quick Access
+            // Production Yield & Driver Powder Quick Actions
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
-              child: InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const TeaProductionYieldReportScreen()),
-                  );
-                },
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF06B6D4).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF06B6D4).withValues(alpha: 0.35)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.fact_check_rounded, size: 16, color: Color(0xFF06B6D4)),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Production Yield Report (Lot FIFO)',
-                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF06B6D4)),
-                          ),
-                        ],
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        materialsAsync.when(
+                          data: (materials) => _openAddEntryDialog(materials, isDriverPowder: true),
+                          loading: () {},
+                          error: (e, _) {},
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.local_shipping_rounded, size: 15, color: Color(0xFFF59E0B)),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'Give Driver Powder',
+                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFFF59E0B)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      Row(
-                        children: [
-                          Text(
-                            'View Yield',
-                            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF38BDF8)),
-                          ),
-                          const SizedBox(width: 2),
-                          const Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Color(0xFF38BDF8)),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const TeaProductionYieldReportScreen()),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF06B6D4).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF06B6D4).withValues(alpha: 0.35)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.fact_check_rounded, size: 15, color: Color(0xFF06B6D4)),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'Production Yield',
+                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF06B6D4)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
 
@@ -360,7 +393,8 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
   }
 
   Widget _buildLedgerCard(TeaConsumptionModel item) {
-    final isClosed = item.status == 'CLOSED' || item.balanceQty > 0;
+    final isDriverRecord = item.isDriverPowder || item.notes.toUpperCase().contains('DRIVER POWDER');
+    final isClosed = item.status == 'CLOSED' || item.balanceQty > 0 || isDriverRecord;
     final timeStr = DateFormat('hh:mm a').format(item.createdAt.toLocal());
     final dateStr = AppDateFormatter.format(item.date);
 
@@ -448,6 +482,32 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                               ),
                             ),
                           ],
+                          if (item.isDriverPowder || item.notes.toUpperCase().contains('DRIVER POWDER')) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.local_shipping_rounded, size: 10, color: Color(0xFFF59E0B)),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    item.driverName.isNotEmpty ? 'DRIVER: ${item.driverName.toUpperCase()}' : 'DRIVER POWDER',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: const Color(0xFFF59E0B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 3),
@@ -509,7 +569,7 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
               children: [
                 Expanded(
                   child: _quantityBox(
-                    label: 'TAKEN QTY',
+                    label: isDriverRecord ? 'TOTAL BEFORE' : 'TAKEN QTY',
                     value: QuantityFormatter.formatClean(item.takenQty),
                     unit: item.unit,
                     color: const Color(0xFFF59E0B),
@@ -518,24 +578,50 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: _quantityBox(
-                    label: 'RETURNED QTY',
+                    label: isDriverRecord ? 'NET BALANCE' : 'RETURNED QTY',
                     value: QuantityFormatter.formatClean(item.balanceQty),
                     unit: item.unit,
-                    color: const Color(0xFF8B5CF6),
+                    color: isDriverRecord ? const Color(0xFF10B981) : const Color(0xFF8B5CF6),
                   ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: _quantityBox(
-                    label: 'CONSUMED QTY',
+                    label: isDriverRecord ? 'DRIVER POWDER' : 'CONSUMED QTY',
                     value: QuantityFormatter.formatClean(item.consumedQty),
                     unit: item.unit,
-                    color: const Color(0xFF10B981),
+                    color: isDriverRecord ? const Color(0xFFF59E0B) : const Color(0xFF10B981),
                     isHighlighted: true,
                   ),
                 ),
               ],
             ),
+
+            if (item.notes.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isDriverRecord
+                      ? const Color(0xFFF59E0B).withValues(alpha: 0.1)
+                      : const Color(0xFF030712).withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: isDriverRecord
+                        ? const Color(0xFFF59E0B).withValues(alpha: 0.3)
+                        : const Color(0xFF1E293B),
+                  ),
+                ),
+                child: Text(
+                  item.notes,
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    color: isDriverRecord ? const Color(0xFFF59E0B) : const Color(0xFF94A3B8),
+                  ),
+                ),
+              ),
+            ],
 
             const SizedBox(height: 8),
 
@@ -550,12 +636,12 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                   decoration: BoxDecoration(
-                    color: isClosed
+                    color: (isClosed || isDriverRecord)
                         ? const Color(0xFF10B981).withValues(alpha: 0.15)
                         : const Color(0xFFF59E0B).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: isClosed
+                      color: (isClosed || isDriverRecord)
                           ? const Color(0xFF10B981).withValues(alpha: 0.4)
                           : const Color(0xFFF59E0B).withValues(alpha: 0.4),
                     ),
@@ -564,17 +650,19 @@ class _TeaConsumeScreenState extends ConsumerState<TeaConsumeScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        isClosed ? Icons.check_circle_rounded : Icons.pending_rounded,
+                        (isClosed || isDriverRecord) ? Icons.check_circle_rounded : Icons.pending_rounded,
                         size: 11,
-                        color: isClosed ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                        color: (isClosed || isDriverRecord) ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        isClosed ? 'Night Closed / Reconciled' : 'Pending Night Balance',
+                        isDriverRecord
+                            ? 'Driver Allowance Recorded'
+                            : (isClosed ? 'Night Closed / Reconciled' : 'Pending Night Balance'),
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.bold,
-                          color: isClosed ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                          color: (isClosed || isDriverRecord) ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
                         ),
                       ),
                     ],
