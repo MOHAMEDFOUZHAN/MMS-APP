@@ -583,3 +583,173 @@ GRANT EXECUTE ON FUNCTION public.get_owner_admin_live_stock(text) TO authenticat
 GRANT EXECUTE ON FUNCTION public.get_owner_reorder_report(text, text, text) TO authenticated, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.get_owner_out_of_stock_report(text, text) TO authenticated, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.get_live_materials_summary(text, text, text, text, date, date, integer, integer, integer) TO authenticated, anon, service_role;
+
+-- 5. Fix get_mur_report (Material Utilization Report) to include stock_adjustments, purchase_return_items,
+--    and CTC-BULK direct tea consumption, eliminating negative opening stock anomalies.
+CREATE OR REPLACE FUNCTION public.get_mur_report(p_start_date date, p_end_date date, p_category text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+AS $function$
+DECLARE
+    v_mat RECORD;
+    v_current_stock NUMERIC(15, 3);
+    v_in_purchased NUMERIC(15, 3);
+    v_in_ret_pur NUMERIC(15, 3);
+    v_in_transferred NUMERIC(15, 3);
+    v_in_returned NUMERIC(15, 3);
+    v_in_dispatched NUMERIC(15, 3);
+    v_in_adj NUMERIC(15, 3);
+    v_in_tea_direct NUMERIC(15, 3);
+    v_in_used NUMERIC(15, 3);
+    
+    v_after_purchased NUMERIC(15, 3);
+    v_after_ret_pur NUMERIC(15, 3);
+    v_after_transferred NUMERIC(15, 3);
+    v_after_dispatched NUMERIC(15, 3);
+    v_after_adj NUMERIC(15, 3);
+    v_after_tea_direct NUMERIC(15, 3);
+    v_after_used NUMERIC(15, 3);
+    
+    v_period_closing NUMERIC(15, 3);
+    v_period_opening NUMERIC(15, 3);
+    v_util_pct NUMERIC(5, 1);
+    
+    v_loc_map JSONB := '{}'::JSONB;
+    v_shelf_loc TEXT;
+    v_results JSONB := '[]'::JSONB;
+BEGIN
+    SELECT jsonb_object_agg(category, location) INTO v_loc_map FROM category_locations;
+    IF v_loc_map IS NULL THEN v_loc_map := '{}'::JSONB; END IF;
+
+    FOR v_mat IN
+        SELECT DISTINCT material_code, description, unit, category
+        FROM materials
+        WHERE (p_category IS NULL OR p_category = '' OR category = p_category)
+        ORDER BY material_code
+    LOOP
+        SELECT COALESCE(SUM(quantity), 0)
+        INTO v_current_stock
+        FROM materials
+        WHERE material_code = v_mat.material_code;
+
+        SELECT COALESCE(SUM(ii.quantity), 0)
+        INTO v_in_purchased
+        FROM invoice_items ii
+        JOIN invoices i ON ii.invoice_id = i.id
+        WHERE ii.material = v_mat.material_code
+          AND i.date BETWEEN p_start_date AND p_end_date;
+
+        SELECT COALESCE(SUM(pri.returned_quantity), 0)
+        INTO v_in_ret_pur
+        FROM purchase_return_items pri
+        JOIN purchase_returns pr ON pr.id = pri.return_id
+        WHERE pri.material = v_mat.material_code
+          AND pr.return_date BETWEEN p_start_date AND p_end_date;
+
+        v_in_purchased := GREATEST(0, v_in_purchased - v_in_ret_pur);
+
+        SELECT COALESCE(SUM(outward), 0), COALESCE(SUM(return_units), 0)
+        INTO v_in_transferred, v_in_returned
+        FROM transfers
+        WHERE code = v_mat.material_code
+          AND date BETWEEN p_start_date AND p_end_date;
+
+        SELECT COALESCE(SUM(quantity), 0)
+        INTO v_in_dispatched
+        FROM dispatches
+        WHERE material_code = v_mat.material_code
+          AND date BETWEEN p_start_date AND p_end_date;
+
+        SELECT COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(operation, ''))) = 'subtract' THEN amount ELSE -amount END), 0)
+        INTO v_in_adj
+        FROM stock_adjustments
+        WHERE material_code = v_mat.material_code
+          AND created_at::date BETWEEN p_start_date AND p_end_date;
+
+        v_in_tea_direct := 0;
+        IF v_mat.material_code = 'CTC-BULK' THEN
+            SELECT COALESCE(SUM(consumed_qty), 0)
+            INTO v_in_tea_direct
+            FROM tea_consumption_ledger
+            WHERE material_code = 'CTC-BULK'
+              AND date BETWEEN p_start_date AND p_end_date;
+        END IF;
+
+        v_in_used := (v_in_transferred + v_in_dispatched + v_in_adj + v_in_tea_direct) - v_in_returned;
+
+        SELECT COALESCE(SUM(ii.quantity), 0)
+        INTO v_after_purchased
+        FROM invoice_items ii
+        JOIN invoices i ON ii.invoice_id = i.id
+        WHERE ii.material = v_mat.material_code
+          AND i.date > p_end_date;
+
+        SELECT COALESCE(SUM(pri.returned_quantity), 0)
+        INTO v_after_ret_pur
+        FROM purchase_return_items pri
+        JOIN purchase_returns pr ON pr.id = pri.return_id
+        WHERE pri.material = v_mat.material_code
+          AND pr.return_date > p_end_date;
+
+        v_after_purchased := v_after_purchased - v_after_ret_pur;
+
+        SELECT COALESCE(SUM(outward - return_units), 0)
+        INTO v_after_transferred
+        FROM transfers
+        WHERE code = v_mat.material_code
+          AND date > p_end_date;
+
+        SELECT COALESCE(SUM(quantity), 0)
+        INTO v_after_dispatched
+        FROM dispatches
+        WHERE material_code = v_mat.material_code
+          AND date > p_end_date;
+
+        SELECT COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(operation, ''))) = 'subtract' THEN amount ELSE -amount END), 0)
+        INTO v_after_adj
+        FROM stock_adjustments
+        WHERE material_code = v_mat.material_code
+          AND created_at::date > p_end_date;
+
+        v_after_tea_direct := 0;
+        IF v_mat.material_code = 'CTC-BULK' THEN
+            SELECT COALESCE(SUM(consumed_qty), 0)
+            INTO v_after_tea_direct
+            FROM tea_consumption_ledger
+            WHERE material_code = 'CTC-BULK'
+              AND date > p_end_date;
+        END IF;
+
+        v_after_used := v_after_transferred + v_after_dispatched + v_after_adj + v_after_tea_direct;
+
+        v_period_closing := GREATEST(0, v_current_stock + v_after_used - v_after_purchased);
+        v_period_opening := GREATEST(0, v_period_closing + v_in_used - v_in_purchased);
+
+        IF (v_period_opening + v_in_purchased) > 0 AND v_in_used > 0 THEN
+            v_util_pct := LEAST(100.0, GREATEST(0.0, ROUND((v_in_used / (v_period_opening + v_in_purchased) * 100.0)::NUMERIC, 1)));
+        ELSE
+            v_util_pct := 0.0;
+        END IF;
+
+        v_shelf_loc := COALESCE(v_loc_map->>v_mat.category, 'Not Assigned');
+
+        v_results := v_results || jsonb_build_object(
+            'code', v_mat.material_code,
+            'description', v_mat.description,
+            'category', COALESCE(v_mat.category, 'Uncategorized'),
+            'unit', v_mat.unit,
+            'shelf_location', v_shelf_loc,
+            'opening', v_period_opening,
+            'purchased', v_in_purchased,
+            'used', v_in_used,
+            'closing', v_period_closing,
+            'utilization_percent', v_util_pct
+        );
+    END LOOP;
+
+    RETURN v_results;
+END;
+$function$;
+
+GRANT EXECUTE ON FUNCTION public.get_mur_report(date, date, text) TO authenticated, anon, service_role;
