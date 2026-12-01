@@ -126,6 +126,11 @@ class ReportsRepository {
             .select('code, outward, return_units')
             .gt('date', dateStr);
 
+        final adjustmentsAfterRes = await _client
+            .from('stock_adjustments')
+            .select('material_code, operation, amount, created_at')
+            .gt('created_at', '${dateStr}T23:59:59.999999');
+
         for (final p in purchasesAfterRes as List<dynamic>) {
           final code = p['material']?.toString() ?? '';
           final q = (p['quantity'] as num?)?.toDouble() ?? 0.0;
@@ -141,6 +146,12 @@ class ReportsRepository {
           final outQty = (t['outward'] as num?)?.toDouble() ?? 0.0;
           final retQty = (t['return_units'] as num?)?.toDouble() ?? 0.0;
           netAfterMap[code] = (netAfterMap[code] ?? 0.0) - outQty + retQty;
+        }
+        for (final sa in adjustmentsAfterRes as List<dynamic>) {
+          final code = sa['material_code']?.toString() ?? '';
+          final op = (sa['operation']?.toString() ?? '').trim().toLowerCase();
+          final amt = (sa['amount'] as num?)?.toDouble() ?? 0.0;
+          netAfterMap[code] = (netAfterMap[code] ?? 0.0) + (op == 'subtract' ? -amt : amt);
         }
       }
 
