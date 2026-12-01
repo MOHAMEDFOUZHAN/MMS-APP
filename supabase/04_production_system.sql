@@ -843,6 +843,7 @@ DECLARE
     v_new_total NUMERIC(15, 3);
     v_remaining NUMERIC(15, 3);
     v_lot RECORD;
+    v_mat_lot RECORD;
     v_latest_id BIGINT;
     v_op TEXT := LOWER(TRIM(p_operation));
     v_result JSONB;
@@ -890,6 +891,26 @@ BEGIN
                 v_remaining := v_remaining - v_lot.quantity;
             ELSE
                 UPDATE materials SET quantity = quantity - v_remaining, last_updated = CURRENT_TIMESTAMP WHERE id = v_lot.id;
+                v_remaining := 0;
+            END IF;
+        END LOOP;
+
+        -- Consume FIFO from oldest material_lots rows as well so lot availability matches materials.quantity
+        v_remaining := p_amount;
+        FOR v_mat_lot IN
+            SELECT id, available_quantity
+            FROM public.material_lots
+            WHERE material_code = p_code AND available_quantity > 0
+            ORDER BY lot_date ASC, id ASC
+            FOR UPDATE
+        LOOP
+            EXIT WHEN v_remaining <= 0;
+
+            IF v_mat_lot.available_quantity <= v_remaining THEN
+                UPDATE public.material_lots SET available_quantity = 0 WHERE id = v_mat_lot.id;
+                v_remaining := v_remaining - v_mat_lot.available_quantity;
+            ELSE
+                UPDATE public.material_lots SET available_quantity = available_quantity - v_remaining WHERE id = v_mat_lot.id;
                 v_remaining := 0;
             END IF;
         END LOOP;

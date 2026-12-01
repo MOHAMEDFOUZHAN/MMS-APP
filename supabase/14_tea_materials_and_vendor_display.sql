@@ -300,7 +300,7 @@ AS $function$
         prior_adjustments AS (
             SELECT 
                 sa.material_code as mat_code,
-                COALESCE(SUM(sa.amount), 0) as prior_adj
+                COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(sa.operation, ''))) = 'subtract' THEN -sa.amount ELSE sa.amount END), 0) as prior_adj
             FROM stock_adjustments sa
             WHERE sa.created_at::date < v_start_date
             GROUP BY sa.material_code
@@ -326,7 +326,7 @@ AS $function$
         curr_adjustments AS (
             SELECT 
                 sa.material_code as mat_code,
-                COALESCE(SUM(sa.amount), 0) as total_adj
+                COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(sa.operation, ''))) = 'subtract' THEN -sa.amount ELSE sa.amount END), 0) as total_adj
             FROM stock_adjustments sa
             WHERE sa.created_at::date >= v_start_date AND sa.created_at::date <= v_end_date
             GROUP BY sa.material_code
